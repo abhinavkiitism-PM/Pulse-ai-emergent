@@ -148,7 +148,7 @@ export default function AppLayout({ chatContext }) {
       {/* Chat FAB */}
       <button
         onClick={() => setChatOpen(true)}
-        className="fixed bottom-6 right-6 w-12 h-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:bg-primary/90 transition-all z-30 hover:scale-105"
+        className="fixed bottom-6 right-6 w-12 h-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:bg-primary/90 transition-all z-[9999] hover:scale-105"
         data-testid="chat-fab"
         title="Chat with Pulse AI"
       >
