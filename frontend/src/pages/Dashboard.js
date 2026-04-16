@@ -6,7 +6,6 @@ import {
   Lightbulb,
   Rocket,
   ArrowRight,
-  Zap,
   TrendingUp,
   Users,
   BarChart3,
@@ -14,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
+import PulseLogo from '@/components/PulseLogo';
 
 const FEATURES = [
   {
@@ -70,9 +70,7 @@ export default function Dashboard() {
       {/* Hero */}
       <div className="mb-8">
         <div className="flex items-center gap-2 mb-2">
-          <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center">
-            <Zap className="w-4 h-4 text-primary" />
-          </div>
+          <PulseLogo size="sm" />
           <p className="text-sm text-muted-foreground">
             {greeting()}, <span className="text-foreground font-medium">{user?.isGuest ? 'Guest' : (user?.name || 'there')}</span>
           </p>

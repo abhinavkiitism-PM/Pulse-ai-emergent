@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
-import { Zap } from 'lucide-react';
+import PulseLogo from '@/components/PulseLogo';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -43,7 +43,7 @@ export default function SharedSession() {
   if (error || !session) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-background gap-4">
-        <Zap className="h-10 w-10 text-muted-foreground/30" />
+        <PulseLogo size="lg" className="opacity-40" />
         <p className="text-base font-medium">{error || 'Session not found'}</p>
         <a href="/" className="text-sm text-primary hover:underline">Go to Pulse</a>
       </div>
@@ -53,9 +53,7 @@ export default function SharedSession() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-card px-6 py-3 flex items-center gap-2">
-        <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-          <Zap className="w-4 h-4 text-primary-foreground" />
-        </div>
+        <PulseLogo size="sm" />
         <span className="text-sm font-bold">Pulse</span>
         <span className="text-sm text-muted-foreground mx-2">/</span>
         <span className="text-sm text-muted-foreground">Shared Session</span>

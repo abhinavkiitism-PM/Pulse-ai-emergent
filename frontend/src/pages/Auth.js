@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Zap, ArrowRight, User } from 'lucide-react';
+import { ArrowRight, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
+import PulseLogo from '@/components/PulseLogo';
 
 export default function Auth() {
   const navigate = useNavigate();
@@ -40,9 +41,7 @@ export default function Auth() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center mb-3">
-            <Zap className="w-6 h-6 text-primary-foreground" />
-          </div>
+          <PulseLogo size="lg" className="mb-3" />
           <h1 className="text-2xl font-bold text-foreground">Pulse</h1>
           <p className="text-sm text-muted-foreground mt-1">AI co-pilot for product managers</p>
         </div>

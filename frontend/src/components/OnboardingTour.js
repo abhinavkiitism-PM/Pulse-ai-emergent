@@ -1,48 +1,39 @@
 import React, { useState, useEffect } from 'react';
-import { X, ArrowRight, MessageSquare, Search, Lightbulb, Rocket, Zap, MessageCircle } from 'lucide-react';
+import { X, ArrowRight, MessageSquare, Search, Lightbulb, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import PulseLogo from '@/components/PulseLogo';
 
 const STEPS = [
   {
-    icon: Zap,
-    iconBg: 'bg-primary/15',
-    iconColor: 'text-primary',
-    title: 'Welcome to Pulse ⚡',
+    renderIcon: () => <PulseLogo size="md" />,
+    iconBg: '',
+    title: 'Welcome to Pulse \u26a1',
     description: 'Your AI co-pilot for product research. Go from raw feedback to feature spec in under 10 minutes.',
-    highlight: null,
   },
   {
-    icon: MessageSquare,
+    renderIcon: () => <MessageSquare className="w-7 h-7 text-blue-500" />,
     iconBg: 'bg-blue-500/15',
-    iconColor: 'text-blue-500',
     title: 'Interview Copilot',
-    description: 'Start with Cohort Finder to identify who to interview. Then plan your script, simulate responses, and synthesize findings — all in one workflow.',
-    highlight: 'interview',
+    description: 'Start with Cohort Finder to identify who to interview. Then plan your script, simulate responses, and synthesize findings \u2014 all in one workflow.',
   },
   {
-    icon: Search,
+    renderIcon: () => <Search className="w-7 h-7 text-purple-500" />,
     iconBg: 'bg-purple-500/15',
-    iconColor: 'text-purple-500',
     title: 'Explore & Analyze',
     description: 'Drop in app store reviews or user feedback. Pulse extracts sentiment trends, key themes, and competitive intelligence automatically.',
-    highlight: 'explore',
   },
   {
-    icon: Lightbulb,
+    renderIcon: () => <Lightbulb className="w-7 h-7 text-amber-500" />,
     iconBg: 'bg-amber-500/15',
-    iconColor: 'text-amber-500',
     title: "What's Next & PMF Audit",
     description: "Combine all your research to get AI-ranked features with PRD snippets, or run a PMF Audit to score your product-market fit on 5 dimensions.",
-    highlight: 'whatnext',
   },
   {
-    icon: MessageCircle,
+    renderIcon: () => <MessageCircle className="w-7 h-7 text-primary" />,
     iconBg: 'bg-primary/15',
-    iconColor: 'text-primary',
     title: 'Chat with Context',
     description: 'After any analysis, click the chat bubble to ask follow-up questions. Pulse has full context of your research and will give specific, actionable answers.',
-    highlight: 'chat',
   },
 ];
 
@@ -96,8 +87,8 @@ export default function OnboardingTour({ onComplete }) {
           </div>
 
           {/* Icon */}
-          <div className={`w-14 h-14 rounded-2xl ${current.iconBg} flex items-center justify-center mb-4`}>
-            <current.icon className={`w-7 h-7 ${current.iconColor}`} />
+          <div className={`w-14 h-14 rounded-2xl ${current.iconBg || ''} flex items-center justify-center mb-4 overflow-hidden`}>
+            {current.renderIcon()}
           </div>
 
           {/* Content */}
@@ -142,7 +133,6 @@ export function useTour() {
   useEffect(() => {
     const completed = localStorage.getItem('pulse_tour_completed');
     if (!completed) {
-      // Small delay so the dashboard renders first
       const timer = setTimeout(() => setShowTour(true), 800);
       return () => clearTimeout(timer);
     }

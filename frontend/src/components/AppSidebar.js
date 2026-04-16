@@ -10,11 +10,11 @@ import {
   LayoutDashboard,
   ChevronLeft,
   ChevronRight,
-  Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import PulseLogo from '@/components/PulseLogo';
 
 const NAV_ITEMS = [
   { path: '/app', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -80,9 +80,7 @@ export default function AppSidebar({ collapsed, onToggle, onNavClick }) {
         'flex items-center border-b border-border flex-shrink-0',
         collapsed ? 'justify-center h-14 px-2' : 'px-4 h-14 gap-2.5'
       )}>
-        <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
-          <Zap className="w-4 h-4 text-primary-foreground" />
-        </div>
+        <PulseLogo size="sm" />
         {!collapsed && (
           <span className="text-base font-bold text-foreground tracking-tight">Pulse</span>
         )}

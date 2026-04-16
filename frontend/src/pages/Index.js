@@ -1,7 +1,8 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Zap, ArrowRight, MessageSquare, Search, Lightbulb, Rocket, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import PulseLogo from '@/components/PulseLogo';
 
 const FEATURES = [
   { icon: MessageSquare, title: 'Interview Copilot', desc: 'Plan, simulate, and synthesize user interviews end-to-end.' },
@@ -26,9 +27,7 @@ export default function Index() {
       <nav className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-              <Zap className="w-4 h-4 text-primary-foreground" />
-            </div>
+            <PulseLogo size="sm" />
             <span className="text-base font-bold">Pulse</span>
           </div>
           <div className="flex items-center gap-3">
@@ -100,9 +99,7 @@ export default function Index() {
                 "Based on your 150 reviews and 12 interview responses, the top priority feature is <span className="font-medium text-primary">collaborative sprint planning</span> (5★ impact, medium effort). Here's the PRD and dev tasks to ship it in 2 weeks..."
               </p>
               <div className="flex items-center gap-2 mt-4">
-                <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center">
-                  <Zap className="w-3.5 h-3.5 text-primary" />
-                </div>
+                <PulseLogo size="xs" className="rounded-full" />
                 <span className="text-xs text-muted-foreground">Pulse AI • 2 seconds ago</span>
               </div>
             </div>
@@ -122,9 +119,7 @@ export default function Index() {
       <footer className="border-t border-border py-6">
         <div className="max-w-5xl mx-auto px-6 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-5 h-5 rounded-md bg-primary flex items-center justify-center">
-              <Zap className="w-3 h-3 text-primary-foreground" />
-            </div>
+            <PulseLogo size="xs" />
             <span className="text-xs text-muted-foreground">© 2025 Pulse</span>
           </div>
           <p className="text-xs text-muted-foreground">AI co-pilot for product managers</p>
