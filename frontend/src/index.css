@@ -1,0 +1,145 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Pulse brand - teal primary */
+    --background: 210 20% 98%;
+    --foreground: 210 25% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 210 25% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 25% 12%;
+    --primary: 182 63% 34%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 15% 93%;
+    --secondary-foreground: 210 25% 20%;
+    --muted: 210 15% 94%;
+    --muted-foreground: 210 15% 46%;
+    --accent: 182 30% 90%;
+    --accent-foreground: 182 63% 25%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 210 15% 88%;
+    --input: 210 15% 88%;
+    --ring: 182 63% 34%;
+    --chart-1: 182 63% 34%;
+    --chart-2: 210 80% 56%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
+    --radius: 0.5rem;
+    --sidebar-width: 240px;
+    --sidebar-collapsed-width: 64px;
+  }
+  .dark {
+    --background: 200 25% 8%;
+    --foreground: 210 20% 95%;
+    --card: 200 25% 10%;
+    --card-foreground: 210 20% 95%;
+    --popover: 200 25% 10%;
+    --popover-foreground: 210 20% 95%;
+    --primary: 182 63% 45%;
+    --primary-foreground: 200 25% 8%;
+    --secondary: 200 20% 15%;
+    --secondary-foreground: 210 20% 85%;
+    --muted: 200 20% 14%;
+    --muted-foreground: 210 15% 55%;
+    --accent: 182 30% 18%;
+    --accent-foreground: 182 63% 65%;
+    --destructive: 0 62% 35%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 200 20% 18%;
+    --input: 200 20% 18%;
+    --ring: 182 63% 45%;
+    --chart-1: 182 63% 50%;
+    --chart-2: 210 80% 60%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  [data-debug-wrapper="true"] {
+    display: contents !important;
+  }
+  [data-debug-wrapper="true"] > * {
+    margin-left: inherit;
+    margin-right: inherit;
+    margin-top: inherit;
+    margin-bottom: inherit;
+    padding-left: inherit;
+    padding-right: inherit;
+    padding-top: inherit;
+    padding-bottom: inherit;
+    gap: inherit;
+    border-left-width: inherit;
+    border-right-width: inherit;
+    border-top-width: inherit;
+    border-bottom-width: inherit;
+    border-left-color: inherit;
+    border-right-color: inherit;
+    border-top-color: inherit;
+    border-bottom-color: inherit;
+  }
+}
+
+@layer components {
+  .pulse-card {
+    @apply bg-card border border-border rounded-lg p-4 shadow-sm;
+  }
+  .pulse-badge-critical {
+    @apply bg-red-500/10 text-red-600 border border-red-500/20 text-xs font-medium px-2 py-0.5 rounded-full;
+  }
+  .pulse-badge-high {
+    @apply bg-orange-500/10 text-orange-600 border border-orange-500/20 text-xs font-medium px-2 py-0.5 rounded-full;
+  }
+  .pulse-badge-medium {
+    @apply bg-yellow-500/10 text-yellow-600 border border-yellow-500/20 text-xs font-medium px-2 py-0.5 rounded-full;
+  }
+  .pulse-badge-low {
+    @apply bg-blue-500/10 text-blue-600 border border-blue-500/20 text-xs font-medium px-2 py-0.5 rounded-full;
+  }
+  .copy-btn {
+    @apply text-muted-foreground hover:text-foreground transition-colors p-1.5 rounded hover:bg-muted cursor-pointer;
+  }
+  .section-output {
+    @apply bg-card border border-border rounded-lg p-5;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
+
+/* Progress bar animation */
+@keyframes progress-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.progress-animate {
+  animation: progress-pulse 1.5s ease-in-out infinite;
+}
+
+/* Sidebar transition */
+.sidebar-transition {
+  transition: width 0.25s ease;
+}
+
+/* Chat slide-in */
+.chat-panel {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}

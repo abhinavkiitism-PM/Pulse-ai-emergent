@@ -1,0 +1,166 @@
+import React, { useState, useEffect } from 'react';
+import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Moon, Sun, User, LogOut, MessageCircle, Bell, Zap } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
+import AppSidebar from './AppSidebar';
+import ChatWithContext from './ChatWithContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { MessageCircle as ChatIcon } from 'lucide-react';
+
+function Header({ user, onSignOut, onToggleDark, isDark }) {
+  const location = useLocation();
+  
+  const getTitle = () => {
+    const path = location.pathname;
+    if (path === '/app') return 'Dashboard';
+    if (path.startsWith('/interview-copilot')) return 'Interview Copilot';
+    if (path.startsWith('/explore')) return 'Explore';
+    if (path.startsWith('/what-next')) return "What's Next";
+    if (path.startsWith('/pmf-audit')) return 'PMF Audit';
+    if (path.startsWith('/history')) return 'History';
+    if (path.startsWith('/connections')) return 'Connections';
+    return 'Pulse';
+  };
+
+  return (
+    <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 flex-shrink-0">
+      <h1 className="text-sm font-semibold text-foreground">{getTitle()}</h1>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggleDark}
+          className="h-8 w-8 text-muted-foreground"
+          data-testid="theme-toggle"
+        >
+          {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-8 gap-2" data-testid="user-menu">
+              <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center">
+                <User className="h-3.5 w-3.5 text-primary" />
+              </div>
+              <span className="text-xs font-medium hidden sm:block">
+                {user?.isGuest ? 'Guest' : (user?.name || 'User')}
+              </span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem disabled className="text-xs">
+              {user?.isGuest ? 'Guest Mode' : user?.email}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onSignOut} className="text-destructive text-sm">
+              <LogOut className="h-4 w-4 mr-2" />
+              Sign Out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+  );
+}
+
+export default function AppLayout({ chatContext }) {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [isDark, setIsDark] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('pulse_theme');
+    if (saved === 'dark') {
+      setIsDark(true);
+      document.documentElement.classList.add('dark');
+    }
+  }, []);
+
+  const toggleDark = () => {
+    const next = !isDark;
+    setIsDark(next);
+    if (next) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('pulse_theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('pulse_theme', 'light');
+    }
+  };
+
+  const handleSignOut = () => {
+    signOut();
+    navigate('/auth');
+  };
+
+  return (
+    <div className="flex h-screen bg-background overflow-hidden">
+      {/* Mobile overlay */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-black/40 z-30 md:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Sidebar - desktop */}
+      <div className="hidden md:flex flex-shrink-0">
+        <AppSidebar
+          collapsed={collapsed}
+          onToggle={() => setCollapsed(!collapsed)}
+        />
+      </div>
+
+      {/* Sidebar - mobile (overlay) */}
+      {mobileOpen && (
+        <div className="fixed left-0 top-0 h-full z-40 md:hidden">
+          <AppSidebar
+            collapsed={false}
+            onToggle={() => setMobileOpen(false)}
+            onNavClick={() => setMobileOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Main */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <Header
+          user={user}
+          onSignOut={handleSignOut}
+          onToggleDark={toggleDark}
+          isDark={isDark}
+        />
+        <main className="flex-1 overflow-y-auto">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Chat FAB */}
+      <button
+        onClick={() => setChatOpen(true)}
+        className="fixed bottom-6 right-6 w-12 h-12 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:bg-primary/90 transition-all z-30 hover:scale-105"
+        data-testid="chat-fab"
+        title="Chat with Pulse AI"
+      >
+        <ChatIcon className="h-5 w-5" />
+      </button>
+
+      {/* Chat Panel */}
+      <ChatWithContext
+        context={chatContext}
+        isOpen={chatOpen}
+        onClose={() => setChatOpen(false)}
+      />
+    </div>
+  );
+}
