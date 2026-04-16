@@ -1,14 +1,17 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import {
   Phone, Upload, Plus, Trash2, Play, Users,
-  Building2, FileText, ChevronRight, Loader2, CheckCircle2, X
+  Building2, CheckCircle2, AlertCircle, Loader2, ChevronDown
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue
+} from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 
@@ -18,15 +21,15 @@ const API = `${BACKEND_URL}/api`;
 function parseCSV(text) {
   const lines = text.trim().split('\n');
   if (lines.length < 2) return [];
-  // Find header
   const header = lines[0].toLowerCase();
-  const nameIdx = header.split(',').findIndex(h => h.includes('name'));
-  const phoneIdx = header.split(',').findIndex(h => h.includes('phone') || h.includes('number'));
+  const cols = header.split(',');
+  const nameIdx = cols.findIndex(h => h.includes('name'));
+  const phoneIdx = cols.findIndex(h => h.includes('phone') || h.includes('number'));
   if (nameIdx === -1 || phoneIdx === -1) return [];
   return lines.slice(1)
     .map(line => {
-      const cols = line.split(',').map(c => c.replace(/"/g, '').trim());
-      return { name: cols[nameIdx] || '', phone: cols[phoneIdx] || '' };
+      const parts = line.split(',').map(c => c.replace(/"/g, '').trim());
+      return { name: parts[nameIdx] || '', phone: parts[phoneIdx] || '' };
     })
     .filter(r => r.name && r.phone);
 }
@@ -39,9 +42,31 @@ export default function VoiceCampaigns() {
   const [campaignName, setCampaignName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [contacts, setContacts] = useState([{ name: '', phone: '' }]);
-  const [inputMode, setInputMode] = useState('table'); // 'table' | 'csv'
   const [loading, setLoading] = useState(false);
   const [launched, setLaunched] = useState(null);
+  const [phoneNumbers, setPhoneNumbers] = useState([]);
+  const [selectedPhoneId, setSelectedPhoneId] = useState('');
+  const [loadingPhones, setLoadingPhones] = useState(true);
+
+  // Fetch available phone numbers on mount
+  useEffect(() => {
+    const fetchPhones = async () => {
+      try {
+        const res = await axios.get(`${API}/voice/phone-numbers`);
+        const phones = res.data?.data || [];
+        setPhoneNumbers(phones);
+        if (phones.length > 0) {
+          const active = phones.find(p => p.isActive) || phones[0];
+          setSelectedPhoneId(active._id);
+        }
+      } catch (e) {
+        console.error('Failed to fetch phone numbers:', e);
+      } finally {
+        setLoadingPhones(false);
+      }
+    };
+    fetchPhones();
+  }, []);
 
   const addRow = () => setContacts([...contacts, { name: '', phone: '' }]);
   const removeRow = (i) => setContacts(contacts.filter((_, idx) => idx !== i));
@@ -58,18 +83,18 @@ export default function VoiceCampaigns() {
     reader.onload = (ev) => {
       const parsed = parseCSV(ev.target.result);
       if (parsed.length === 0) {
-        toast({ title: 'CSV parse error', description: 'Make sure your CSV has Name and Phone columns.', variant: 'destructive' });
+        toast({ title: 'CSV parse error', description: 'Ensure columns are Name and Phone/Phone Number.', variant: 'destructive' });
         return;
       }
       setContacts(parsed);
-      setInputMode('table');
       toast({ title: `${parsed.length} contacts loaded from CSV` });
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
   const validContacts = contacts.filter(c => c.name.trim() && c.phone.trim());
-  const canLaunch = campaignName.trim() && companyName.trim() && validContacts.length > 0;
+  const canLaunch = campaignName.trim() && companyName.trim() && validContacts.length > 0 && !loadingPhones;
 
   const handleLaunch = async () => {
     if (!canLaunch) return;
@@ -80,15 +105,13 @@ export default function VoiceCampaigns() {
         campaign_name: campaignName,
         company_name: companyName,
         contacts: validContacts,
+        phone_number_id: selectedPhoneId || undefined,
       });
       setLaunched(res.data);
-      toast({ title: '✅ Campaign launched!', description: `${res.data.contacts_count} contacts queued for calling.` });
+      toast({ title: '\u2705 Campaign launched!', description: `${res.data.contacts_count} contacts queued for calling.` });
     } catch (e) {
-      toast({
-        title: 'Launch failed',
-        description: e.response?.data?.detail || 'Could not start campaign.',
-        variant: 'destructive'
-      });
+      const detail = e.response?.data?.detail || 'Could not start campaign.';
+      toast({ title: 'Launch failed', description: detail, variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -136,6 +159,21 @@ export default function VoiceCampaigns() {
         <p className="text-sm text-muted-foreground">Aria AI will call your contacts, qualify their interest, and log the results.</p>
       </div>
 
+      {/* Phone number status */}
+      {!loadingPhones && phoneNumbers.length === 0 && (
+        <div className="mb-4 p-3.5 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-start gap-2.5">
+          <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-medium text-amber-700 dark:text-amber-400">No outbound phone number configured</p>
+            <p className="text-xs text-amber-600 dark:text-amber-300 mt-0.5">
+              Go to{' '}
+              <a href="https://atoms.smallest.ai/dashboard" target="_blank" rel="noopener noreferrer" className="underline font-medium">atoms.smallest.ai/dashboard</a>{' '}
+              → Phone Numbers → Acquire a number to enable outbound calling.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Campaign details */}
       <Card className="mb-5">
         <CardHeader className="pb-3">
@@ -166,11 +204,33 @@ export default function VoiceCampaigns() {
               />
             </div>
           </div>
+
+          {/* Phone number selector */}
+          {phoneNumbers.length > 0 && (
+            <div>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">Outbound Phone Number</Label>
+              <Select value={selectedPhoneId} onValueChange={setSelectedPhoneId}>
+                <SelectTrigger className="text-sm h-9">
+                  <SelectValue placeholder="Select phone number" />
+                </SelectTrigger>
+                <SelectContent>
+                  {phoneNumbers.map(p => (
+                    <SelectItem key={p._id} value={p._id}>
+                      {p.attributes?.phoneNumber || p._id}
+                      {p.isActive ? '' : ' (inactive)'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="p-3 bg-muted/40 rounded-lg">
             <p className="text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">Aria\'s intro:</span>{' '}
-              "Hi [Name], this is Aria calling from <span className="text-primary font-medium">{companyName || '[Company Name]'}</span>.
-              I hope I\'m not catching you at a bad time — I\'ll keep this really quick..."
+              <span className="font-medium text-foreground">Aria&apos;s intro:</span>{' '}
+              &ldquo;Hi [Name], this is Aria calling from{' '}
+              <span className="text-primary font-medium">{companyName || '[Company Name]'}</span>.
+              I hope I&apos;m not catching you at a bad time — I&apos;ll keep this really quick...&rdquo;
             </p>
           </div>
         </CardContent>
@@ -186,29 +246,22 @@ export default function VoiceCampaigns() {
                 <Badge variant="secondary" className="text-xs">{validContacts.length} valid</Badge>
               )}
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 transition-colors font-medium"
-                data-testid="csv-upload-btn"
-              >
-                <Upload className="h-3.5 w-3.5" /> Upload CSV
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".csv"
-                className="hidden"
-                onChange={handleCSVUpload}
-              />
-            </div>
+            <button
+              onClick={() => fileRef.current?.click()}
+              className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 transition-colors font-medium"
+              data-testid="csv-upload-btn"
+            >
+              <Upload className="h-3.5 w-3.5" /> Upload CSV
+            </button>
           </CardTitle>
         </CardHeader>
         <CardContent>
+          <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleCSVUpload} />
+
           {/* Column headers */}
           <div className="grid grid-cols-[1fr_1fr_32px] gap-2 mb-2">
             <p className="text-xs text-muted-foreground font-medium px-1">Name</p>
-            <p className="text-xs text-muted-foreground font-medium px-1">Phone Number</p>
+            <p className="text-xs text-muted-foreground font-medium px-1">Phone (E.164 format)</p>
             <div />
           </div>
 
@@ -247,7 +300,8 @@ export default function VoiceCampaigns() {
           </button>
 
           <p className="text-xs text-muted-foreground mt-3">
-            CSV format: columns must be <code className="bg-muted px-1 rounded">Name</code> and <code className="bg-muted px-1 rounded">Phone</code>
+            Phone format: <code className="bg-muted px-1 rounded">+14155551234</code> (E.164 with country code)
+            &nbsp;&bull;&nbsp; CSV columns: <code className="bg-muted px-1 rounded">Name</code> and <code className="bg-muted px-1 rounded">Phone</code>
           </p>
         </CardContent>
       </Card>
@@ -255,10 +309,10 @@ export default function VoiceCampaigns() {
       {/* Script preview */}
       <Card className="mb-5 border-primary/20 bg-primary/5">
         <CardContent className="p-4">
-          <p className="text-xs font-semibold text-primary mb-2 uppercase tracking-wide">Aria\'s Call Script (Fixed)</p>
+          <p className="text-xs font-semibold text-primary mb-2 uppercase tracking-wide">Aria&apos;s Call Script (Fixed)</p>
           <div className="space-y-1.5 text-xs text-muted-foreground">
-            <p><span className="font-medium text-foreground">Greeting:</span> "Hi [Name], this is Aria from {companyName || '[Company]'}. Got 30 seconds for one quick question?"</p>
-            <p><span className="font-medium text-foreground">Question:</span> "We\'re reaching out to people who might be interested in [campaign topic]. Is that on your radar?"</p>
+            <p><span className="font-medium text-foreground">Greeting:</span> &ldquo;Hi [Name], this is Aria from {companyName || '[Company]'}. Got 30 seconds for one quick question?&rdquo;</p>
+            <p><span className="font-medium text-foreground">Question:</span> &ldquo;We&apos;re reaching out to people who might be interested in [campaign topic]. Is that on your radar?&rdquo;</p>
             <p><span className="font-medium text-foreground">Outcome:</span> Classifies as <span className="text-green-600 dark:text-green-400 font-medium">Interested</span>, <span className="text-red-500 font-medium">Not Interested</span>, or <span className="text-yellow-600 dark:text-yellow-400 font-medium">Unclear</span></p>
           </div>
         </CardContent>
@@ -266,13 +320,15 @@ export default function VoiceCampaigns() {
 
       <Button
         onClick={handleLaunch}
-        disabled={loading || !canLaunch}
+        disabled={loading || !canLaunch || (phoneNumbers.length === 0 && !loadingPhones)}
         className="w-full gap-2"
         size="lg"
         data-testid="launch-campaign-btn"
       >
         {loading ? (
           <><Loader2 className="h-4 w-4 animate-spin" /> Launching Campaign...</>
+        ) : phoneNumbers.length === 0 && !loadingPhones ? (
+          <><AlertCircle className="h-4 w-4" /> No phone number available</>
         ) : (
           <><Play className="h-4 w-4" /> Launch Campaign &bull; {validContacts.length} contact{validContacts.length !== 1 ? 's' : ''}</>
         )}

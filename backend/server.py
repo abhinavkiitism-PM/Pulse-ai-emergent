@@ -686,79 +686,155 @@ class CreateVoiceCampaignRequest(BaseModel):
     campaign_name: str
     company_name: str
     contacts: List[VoiceContact]
+    phone_number_id: Optional[str] = None  # Smallest.ai phone number ID
 
 def build_contacts_csv(contacts: List[VoiceContact]) -> str:
-    """Generate CSV content from contacts list."""
-    lines = ["Name,Phone"]
+    """
+    Generate CSV in format expected by Smallest.ai SDK:
+    firstName,lastName,phoneNumber
+    """
+    lines = ["firstName,lastName,phoneNumber"]
     for c in contacts:
-        # Sanitize for CSV
-        name = c.name.replace('"', '').replace(',', ' ')
+        # Split name into first/last
+        parts = c.name.strip().split(' ', 1)
+        first_name = parts[0].replace('"', '').replace(',', '')
+        last_name = parts[1].replace('"', '').replace(',', '') if len(parts) > 1 else ''
         phone = c.phone.strip()
-        lines.append(f'"{name}","{phone}"')
+        lines.append(f'{first_name},{last_name},{phone}')
     return "\n".join(lines)
+
+async def get_first_phone_number_id(headers: dict) -> Optional[str]:
+    """Fetch the first available phone number ID from Smallest.ai."""
+    import httpx
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(
+                f"{SMALLEST_AI_BASE}/product/phone-numbers",
+                headers=headers
+            )
+            if resp.status_code == 200:
+                data = resp.json().get('data', [])
+                if data:
+                    # Prefer active ones
+                    active = [p for p in data if p.get('isActive')]
+                    return (active[0] if active else data[0]).get('_id')
+    except Exception as e:
+        logger.error(f"get_phone_numbers error: {e}")
+    return None
+
+@api_router.get("/voice/phone-numbers")
+async def get_voice_phone_numbers():
+    """Fetch available phone numbers from Smallest.ai account."""
+    try:
+        import httpx
+        headers = {"Authorization": f"Bearer {SMALLEST_AI_KEY}"}
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(
+                f"{SMALLEST_AI_BASE}/product/phone-numbers",
+                headers=headers
+            )
+            if resp.status_code == 200:
+                return resp.json()
+            return {"status": False, "data": [], "error": resp.text}
+    except Exception as e:
+        logger.error(f"get phone numbers error: {e}")
+        return {"status": False, "data": [], "error": str(e)}
 
 @api_router.post("/voice/campaigns")
 async def create_voice_campaign(req: CreateVoiceCampaignRequest):
-    """Create audience + campaign on Smallest.ai, then start it."""
+    """
+    Create audience + campaign on Smallest.ai using the exact SDK flow:
+    1. Build CSV (firstName,lastName,phoneNumber format)
+    2. Upload as multipart to create audience
+    3. Get phone number ID (auto or from request)
+    4. Create campaign with phoneNumberIds
+    5. Start campaign
+    """
     try:
         import httpx
-        import io
 
         headers = {"Authorization": f"Bearer {SMALLEST_AI_KEY}"}
 
-        # Step 1: Create CSV and upload audience
+        # Step 0: Get phone number ID if not provided
+        phone_number_id = req.phone_number_id
+        if not phone_number_id:
+            phone_number_id = await get_first_phone_number_id(headers)
+            if not phone_number_id:
+                raise HTTPException(
+                    status_code=400,
+                    detail="No phone number configured in your Smallest.ai account. Please add a phone number at atoms.smallest.ai/dashboard."
+                )
+
+        # Step 1: Build CSV in Smallest.ai SDK format (firstName,lastName,phoneNumber)
         csv_content = build_contacts_csv(req.contacts)
         csv_bytes = csv_content.encode('utf-8')
+        logger.info(f"Creating audience with {len(req.contacts)} contacts. CSV preview:\n{csv_content[:200]}")
 
-        async with httpx.AsyncClient(timeout=30) as client:
-            # Create audience via multipart upload
+        async with httpx.AsyncClient(timeout=60) as client:
+            # Step 2: Create audience via multipart upload (SDK-compatible format)
             audience_resp = await client.post(
                 f"{SMALLEST_AI_BASE}/audience",
                 headers=headers,
                 data={
                     "name": f"{req.campaign_name}_audience",
-                    "phoneNumberColumnName": "Phone",
-                    "identifierColumnName": "Name",
+                    "phoneNumberColumnName": "phoneNumber",  # MUST match CSV header
+                    "identifierColumnName": "firstName",     # MUST match CSV header
                     "description": f"Audience for {req.campaign_name} - {req.company_name}",
                 },
                 files={"file": ("contacts.csv", csv_bytes, "text/csv")}
             )
 
+            logger.info(f"Audience creation response: {audience_resp.status_code} - {audience_resp.text[:300]}")
+
             if audience_resp.status_code not in (200, 201):
-                raise HTTPException(status_code=502, detail=f"Failed to create audience: {audience_resp.text}")
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Failed to create audience on Smallest.ai: {audience_resp.text}"
+                )
 
             audience_data = audience_resp.json()
             audience_id = audience_data.get('data', {}).get('_id')
             if not audience_id:
-                raise HTTPException(status_code=502, detail="No audience ID returned")
+                raise HTTPException(status_code=502, detail=f"No audience ID in response: {audience_data}")
 
-            # Step 2: Create campaign
+            # Step 3: Create campaign WITH phoneNumberIds (critical missing field!)
+            campaign_payload = {
+                "name": req.campaign_name,
+                "agentId": SMALLEST_AI_AGENT_ID,
+                "audienceId": audience_id,
+                "phoneNumberIds": [phone_number_id],  # This was missing before!
+                "description": f"Outreach campaign for {req.company_name}",
+                "maxRetries": 2,
+                "retryDelay": 15,
+            }
+            logger.info(f"Creating campaign with payload: {campaign_payload}")
+
             campaign_resp = await client.post(
                 f"{SMALLEST_AI_BASE}/campaign",
                 headers={**headers, "Content-Type": "application/json"},
-                json={
-                    "name": req.campaign_name,
-                    "agentId": SMALLEST_AI_AGENT_ID,
-                    "audienceId": audience_id,
-                    "description": f"Outreach campaign for {req.company_name}",
-                }
+                json=campaign_payload
             )
 
+            logger.info(f"Campaign creation response: {campaign_resp.status_code} - {campaign_resp.text[:300]}")
+
             if campaign_resp.status_code not in (200, 201):
-                raise HTTPException(status_code=502, detail=f"Failed to create campaign: {campaign_resp.text}")
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Failed to create campaign on Smallest.ai: {campaign_resp.text}"
+                )
 
             campaign_data = campaign_resp.json()
             smallest_campaign_id = campaign_data.get('data', {}).get('_id')
             if not smallest_campaign_id:
-                raise HTTPException(status_code=502, detail="No campaign ID returned")
+                raise HTTPException(status_code=502, detail=f"No campaign ID in response: {campaign_data}")
 
-            # Step 3: Start campaign
+            # Step 4: Start campaign
             start_resp = await client.post(
                 f"{SMALLEST_AI_BASE}/campaign/{smallest_campaign_id}/start",
                 headers=headers
             )
-            # Don't fail if start returns non-201, just log
-            started = start_resp.status_code in (200, 201)
+            logger.info(f"Campaign start response: {start_resp.status_code} - {start_resp.text[:200]}")
+            started = start_resp.status_code in (200, 201, 202)
 
         # Save to MongoDB
         doc = {
@@ -768,6 +844,7 @@ async def create_voice_campaign(req: CreateVoiceCampaignRequest):
             "company_name": req.company_name,
             "smallest_campaign_id": smallest_campaign_id,
             "smallest_audience_id": audience_id,
+            "phone_number_id": phone_number_id,
             "contacts_count": len(req.contacts),
             "status": "running" if started else "created",
             "contacts": [{"name": c.name, "phone": c.phone} for c in req.contacts],
@@ -781,6 +858,7 @@ async def create_voice_campaign(req: CreateVoiceCampaignRequest):
             "smallest_campaign_id": smallest_campaign_id,
             "status": doc["status"],
             "contacts_count": len(req.contacts),
+            "phone_number_id": phone_number_id,
         }
 
     except HTTPException:
@@ -788,7 +866,6 @@ async def create_voice_campaign(req: CreateVoiceCampaignRequest):
     except Exception as e:
         logger.error(f"Create voice campaign error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
 
 @api_router.get("/voice/campaigns")
 async def get_voice_campaigns(user_id: Optional[str] = Query(None)):
