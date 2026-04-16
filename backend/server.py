@@ -28,13 +28,20 @@ AI_API_KEY = os.environ.get('ANTHROPIC_API_KEY', '')
 AI_PROVIDER = "anthropic"
 AI_MODEL = "claude-sonnet-4-20250514"
 
-async def call_ai(prompt: str, system: str = "You are a helpful product management AI assistant. Always respond with valid JSON when asked.") -> str:
+# Fast model for high-volume / creative generation (persona simulation)
+# gemini-2.0-flash is ~50x faster for this use case
+AI_PROVIDER_FAST = "gemini"
+AI_MODEL_FAST = "gemini-2.0-flash"
+
+async def call_ai(prompt: str, system: str = "You are a helpful product management AI assistant. Always respond with valid JSON when asked.", fast: bool = False) -> str:
     """Make a single AI call and return the text response."""
+    provider = AI_PROVIDER_FAST if fast else AI_PROVIDER
+    model = AI_MODEL_FAST if fast else AI_MODEL
     chat = LlmChat(
         api_key=AI_API_KEY,
         session_id=str(uuid.uuid4()),
         system_message=system
-    ).with_model(AI_PROVIDER, AI_MODEL)
+    ).with_model(provider, model)
     
     response = await chat.send_message(UserMessage(text=prompt))
     return response
@@ -124,23 +131,28 @@ Return ONLY valid JSON:
 }}"""
 
 def get_simulate_prompt(input_data: dict) -> str:
-    return f"""You are simulating realistic user interview responses.
+    # Limit to first 4 questions to keep response fast without losing value
+    all_questions = input_data.get('questions', [])
+    questions = all_questions[:4] if all_questions else []
+    num_q = len(questions)
+    
+    return f"""Simulate {num_q} user interview responses for 2 distinct personas. Be concise.
 
 Cohort: {input_data.get('cohortName', '')}
-Interview questions: {json.dumps(input_data.get('questions', []))}
-Product context: {input_data.get('productDescription', '')}
+Product: {input_data.get('productDescription', '')}
+Questions: {json.dumps(questions)}
 
-Create 2-3 distinct personas and simulate their responses. Return ONLY valid JSON:
+Rules: Exactly 2 personas. Each answer ≤50 words. Each insight ≤15 words. Return ONLY valid JSON:
 {{
   "personas": [
     {{
       "name": "Persona name",
-      "background": "Brief background (role, company, context)",
+      "background": "Role at Company, one sentence",
       "responses": [
         {{
-          "question": "The question asked",
-          "answer": "Realistic, detailed response",
-          "insight": "Key insight from this response"
+          "question": "question text",
+          "answer": "realistic concise answer",
+          "insight": "key insight"
         }}
       ]
     }}
@@ -361,6 +373,9 @@ class FeedbackCreate(BaseModel):
     page_path: str
 
 # ─── Generate Endpoint ─────────────────────────────────────────────────────────
+# Types that use the fast haiku model (high output volume, lower analysis depth needed)
+FAST_TYPES = {"simulate"}
+
 @api_router.post("/generate")
 async def generate(req: GenerateRequest):
     try:
@@ -369,7 +384,8 @@ async def generate(req: GenerateRequest):
         if req.clarifierAnswers:
             prompt += f"\n\nAdditional context from clarifications: {json.dumps(req.clarifierAnswers)}"
         
-        result_text = await call_ai(prompt)
+        use_fast = req.type in FAST_TYPES
+        result_text = await call_ai(prompt, fast=use_fast)
         result = extract_json(result_text)
         return result
     except ValueError as e:
