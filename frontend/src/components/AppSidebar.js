@@ -1,17 +1,9 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
-  MessageSquare,
-  Search,
-  Lightbulb,
-  Rocket,
-  Clock,
-  Plug,
-  LayoutDashboard,
-  ChevronLeft,
-  ChevronRight,
-  Phone,
-  BarChart3,
+  MessageSquare, Search, Lightbulb, Rocket,
+  Clock, Plug, LayoutDashboard,
+  ChevronLeft, ChevronRight, Phone, BarChart3,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -46,16 +38,25 @@ function NavItem({ item, collapsed }) {
     <NavLink
       to={item.path}
       className={cn(
-        'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150',
-        'hover:bg-accent hover:text-accent-foreground',
+        'relative flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all duration-200 group/nav',
         isActive
-          ? 'bg-primary/10 text-primary border border-primary/20'
-          : 'text-muted-foreground',
+          ? 'bg-primary/10 text-primary font-semibold'
+          : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
         collapsed && 'justify-center px-2'
       )}
     >
-      <item.icon className={cn('flex-shrink-0', isActive ? 'h-[18px] w-[18px]' : 'h-[18px] w-[18px]')} />
-      {!collapsed && <span>{item.label}</span>}
+      {/* Active indicator bar */}
+      {isActive && !collapsed && (
+        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-r-full" />
+      )}
+      <item.icon className={cn(
+        'flex-shrink-0 transition-transform duration-200',
+        isActive ? 'h-[17px] w-[17px]' : 'h-[17px] w-[17px]',
+        !isActive && 'group-hover/nav:scale-110'
+      )} />
+      {!collapsed && (
+        <span className="truncate">{item.label}</span>
+      )}
     </NavLink>
   );
 
@@ -69,7 +70,6 @@ function NavItem({ item, collapsed }) {
       </TooltipProvider>
     );
   }
-
   return content;
 }
 
@@ -77,24 +77,27 @@ export default function AppSidebar({ collapsed, onToggle, onNavClick }) {
   return (
     <aside
       className={cn(
-        'h-full flex flex-col bg-card border-r border-border sidebar-transition',
-        collapsed ? 'w-16' : 'w-60'
+        'h-full flex flex-col bg-card/95 backdrop-blur-sm border-r border-border sidebar-transition',
+        collapsed ? 'w-[60px]' : 'w-[232px]'
       )}
       data-testid="app-sidebar"
     >
       {/* Logo */}
       <div className={cn(
-        'flex items-center border-b border-border flex-shrink-0',
-        collapsed ? 'justify-center h-14 px-2' : 'px-4 h-14 gap-2.5'
+        'flex items-center border-b border-border flex-shrink-0 h-14',
+        collapsed ? 'justify-center px-2' : 'px-4 gap-2.5'
       )}>
-        <PulseLogo size="sm" />
+        <PulseLogo size="sm" className="flex-shrink-0" />
         {!collapsed && (
-          <span className="text-base font-bold text-foreground tracking-tight">Pulse</span>
+          <span className="text-[15px] font-bold text-foreground tracking-tight">Pulse</span>
         )}
       </div>
 
       {/* Main nav */}
       <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
+        {!collapsed && (
+          <p className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-widest px-3 pt-2 pb-1.5">Research</p>
+        )}
         {NAV_ITEMS.map(item => (
           <div key={item.path} onClick={onNavClick}>
             <NavItem item={item} collapsed={collapsed} />
@@ -105,9 +108,10 @@ export default function AppSidebar({ collapsed, onToggle, onNavClick }) {
       {/* Voice OS section */}
       <div className="p-2 border-t border-border space-y-0.5">
         {!collapsed && (
-          <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold px-3 py-1.5 flex items-center gap-1.5">
-            <Phone className="h-3 w-3" /> Voice OS
-          </p>
+          <div className="flex items-center gap-1.5 px-3 pt-2 pb-1.5">
+            <p className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-widest">Voice OS</p>
+            <span className="text-[9px] font-bold bg-teal-500/15 text-teal-700 dark:text-teal-400 px-1.5 py-0.5 rounded-full uppercase tracking-wide">New</span>
+          </div>
         )}
         {VOICE_ITEMS.map(item => (
           <div key={item.path} onClick={onNavClick}>
@@ -123,25 +127,23 @@ export default function AppSidebar({ collapsed, onToggle, onNavClick }) {
             <NavItem item={item} collapsed={collapsed} />
           </div>
         ))}
-        <Button
-          variant="ghost"
-          size="sm"
+        <button
           onClick={onToggle}
           className={cn(
-            'w-full mt-1 text-muted-foreground hover:text-foreground',
-            collapsed ? 'justify-center px-0' : 'justify-end'
+            'w-full flex items-center mt-1 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all duration-200',
+            collapsed ? 'justify-center' : 'justify-end gap-1'
           )}
           data-testid="sidebar-toggle"
         >
           {collapsed ? (
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-3.5 w-3.5" />
           ) : (
             <>
-              <span className="text-xs">Collapse</span>
-              <ChevronLeft className="h-4 w-4 ml-1" />
+              <span>Collapse</span>
+              <ChevronLeft className="h-3.5 w-3.5" />
             </>
           )}
-        </Button>
+        </button>
       </div>
     </aside>
   );

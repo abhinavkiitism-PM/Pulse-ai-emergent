@@ -115,12 +115,21 @@ export default function PmfAudit() {
   ];
 
   return (
-    <div className="p-4 md:p-6 max-w-3xl mx-auto">
-      <div className="mb-5">
-        <h2 className="text-lg font-bold text-foreground">PMF Audit</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">Quantify your product-market fit across 5 key dimensions.</p>
+    <div className="min-h-full bg-background">
+      {/* Page header */}
+      <div className="border-b border-border bg-card px-6 py-5">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex items-center gap-2.5 mb-0.5">
+            <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
+              <Rocket className="h-4 w-4 text-primary" />
+            </div>
+            <h2 className="text-base font-bold text-foreground">PMF Audit</h2>
+          </div>
+          <p className="text-sm text-muted-foreground ml-[36px]">Quantify your product-market fit across 5 key dimensions.</p>
+        </div>
       </div>
 
+      <div className="px-4 md:px-6 py-6 max-w-3xl mx-auto">
       <div className="section-output space-y-4 mb-5">
         <h3 className="text-sm font-semibold">Product Information</h3>
         {FIELDS.map(f => (
@@ -200,6 +209,7 @@ export default function PmfAudit() {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

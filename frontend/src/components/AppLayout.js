@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Moon, Sun, User, LogOut, HelpCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,39 +34,35 @@ function Header({ user, onSignOut, onToggleDark, isDark, onStartTour }) {
   };
 
   return (
-    <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 flex-shrink-0">
-      <h1 className="text-sm font-semibold text-foreground">{getTitle()}</h1>
-      <div className="flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon"
+    <header className="h-14 border-b border-border bg-card/80 backdrop-blur-sm flex items-center justify-between px-5 flex-shrink-0 sticky top-0 z-10">
+      <h1 className="text-sm font-semibold text-foreground tracking-tight">{getTitle()}</h1>
+      <div className="flex items-center gap-0.5">
+        <button
           onClick={onStartTour}
-          className="h-8 w-8 text-muted-foreground"
+          className="h-8 w-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all duration-150"
           title="Take a tour"
           data-testid="tour-btn"
         >
           <HelpCircle className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
+        </button>
+        <button
           onClick={onToggleDark}
-          className="h-8 w-8 text-muted-foreground"
+          className="h-8 w-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all duration-150"
           data-testid="theme-toggle"
           title="Toggle dark mode"
         >
           {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </Button>
+        </button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-8 gap-2" data-testid="user-menu">
-              <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center">
-                <User className="h-3.5 w-3.5 text-primary" />
+            <button className="h-8 ml-1 flex items-center gap-2 px-2.5 rounded-lg hover:bg-muted/60 transition-all duration-150" data-testid="user-menu">
+              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-primary/30 to-primary/10 border border-primary/20 flex items-center justify-center">
+                <User className="h-3 w-3 text-primary" />
               </div>
-              <span className="text-xs font-medium hidden sm:block">
+              <span className="text-xs font-medium hidden sm:block text-foreground">
                 {user?.isGuest ? 'Guest' : (user?.name || 'User')}
               </span>
-            </Button>
+            </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuItem disabled className="text-xs">

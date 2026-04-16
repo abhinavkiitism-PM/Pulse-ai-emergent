@@ -321,34 +321,45 @@ export default function Explore() {
   const [mode, setMode] = useState('review');
 
   return (
-    <div className="p-4 md:p-6 max-w-3xl mx-auto">
-      <div className="mb-5">
-        <h2 className="text-lg font-bold text-foreground">Explore</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">Analyze reviews and benchmark against competitors.</p>
+    <div className="min-h-full bg-background">
+      {/* Page header */}
+      <div className="border-b border-border bg-card px-6 py-5">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex items-center gap-2.5 mb-0.5">
+            <div className="w-7 h-7 rounded-lg bg-violet-500/10 flex items-center justify-center">
+              <Search className="h-4 w-4 text-violet-500" />
+            </div>
+            <h2 className="text-base font-bold text-foreground">Explore</h2>
+          </div>
+          <p className="text-sm text-muted-foreground ml-[36px]">Analyze reviews and benchmark against competitors.</p>
+        </div>
       </div>
 
-      <div className="flex gap-2 mb-5 p-1 bg-muted rounded-lg w-fit">
-        <button
-          onClick={() => setMode('review')}
-          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
-            mode === 'review' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-          }`}
-          data-testid="review-mode-btn"
-        >
-          Review Analysis
-        </button>
-        <button
-          onClick={() => setMode('competitive')}
-          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
-            mode === 'competitive' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-          }`}
-          data-testid="competitive-mode-btn"
-        >
-          Competitive Research
-        </button>
-      </div>
+      <div className="px-4 md:px-6 py-6 max-w-3xl mx-auto">
+        {/* Mode toggle */}
+        <div className="flex gap-1.5 mb-6 p-1 bg-muted/50 rounded-xl w-fit">
+          <button
+            onClick={() => setMode('review')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+              mode === 'review' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+            }`}
+            data-testid="review-mode-btn"
+          >
+            Review Analysis
+          </button>
+          <button
+            onClick={() => setMode('competitive')}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+              mode === 'competitive' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+            }`}
+            data-testid="competitive-mode-btn"
+          >
+            Competitive Research
+          </button>
+        </div>
 
-      {mode === 'review' ? <ReviewAnalysis /> : <CompetitiveResearch />}
+        {mode === 'review' ? <ReviewAnalysis /> : <CompetitiveResearch />}
+      </div>
     </div>
   );
 }

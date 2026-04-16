@@ -161,12 +161,21 @@ export default function WhatNext() {
   };
 
   return (
-    <div className="p-4 md:p-6 max-w-3xl mx-auto">
-      <div className="mb-5">
-        <h2 className="text-lg font-bold text-foreground">What's Next</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">AI-ranked feature prioritization with implementation plans.</p>
+    <div className="min-h-full bg-background">
+      {/* Page header */}
+      <div className="border-b border-border bg-card px-6 py-5">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex items-center gap-2.5 mb-0.5">
+            <div className="w-7 h-7 rounded-lg bg-amber-500/10 flex items-center justify-center">
+              <Lightbulb className="h-4 w-4 text-amber-500" />
+            </div>
+            <h2 className="text-base font-bold text-foreground">What's Next</h2>
+          </div>
+          <p className="text-sm text-muted-foreground ml-[36px]">AI-ranked feature prioritization with implementation plans.</p>
+        </div>
       </div>
 
+      <div className="px-4 md:px-6 py-6 max-w-3xl mx-auto">
       <div className="section-output space-y-4 mb-5">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold">Input Data</h3>
@@ -229,6 +238,7 @@ export default function WhatNext() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
