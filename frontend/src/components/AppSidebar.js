@@ -87,10 +87,12 @@ export default function AppSidebar({ collapsed, onToggle, onNavClick }) {
         'flex items-center border-b border-border flex-shrink-0 h-14',
         collapsed ? 'justify-center px-2' : 'px-4 gap-2.5'
       )}>
-        <PulseLogo size="sm" className="flex-shrink-0" />
-        {!collapsed && (
-          <span className="text-[15px] font-bold text-foreground tracking-tight">Pulse</span>
-        )}
+        <a href="/" title="Go to homepage" className="flex items-center gap-2.5 cursor-pointer group">
+          <PulseLogo size="sm" className="flex-shrink-0 transition-opacity group-hover:opacity-75" />
+          {!collapsed && (
+            <span className="text-[15px] font-bold text-foreground tracking-tight group-hover:text-primary transition-colors">Pulse</span>
+          )}
+        </a>
       </div>
 
       {/* Main nav */}
