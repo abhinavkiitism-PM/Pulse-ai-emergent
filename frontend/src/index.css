@@ -134,6 +134,16 @@
   animation: progress-pulse 1.5s ease-in-out infinite;
 }
 
+/* Marquee animation */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee 22s linear infinite;
+  will-change: transform;
+}
+
 /* Sidebar transition */
 .sidebar-transition {
   transition: width 0.25s ease;
