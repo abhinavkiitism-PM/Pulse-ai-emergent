@@ -685,22 +685,29 @@ class CreateVoiceCampaignRequest(BaseModel):
     user_id: Optional[str] = None
     campaign_name: str
     company_name: str
+    campaign_topic: Optional[str] = None  # The qualifying question topic
     contacts: List[VoiceContact]
     phone_number_id: Optional[str] = None  # Smallest.ai phone number ID
 
-def build_contacts_csv(contacts: List[VoiceContact]) -> str:
+def build_contacts_csv(contacts: List[VoiceContact], company_name: str = "", campaign_topic: str = "") -> str:
     """
-    Generate CSV in format expected by Smallest.ai SDK:
-    firstName,lastName,phoneNumber
+    Generate CSV in format expected by Smallest.ai:
+    firstName,lastName,phoneNumber,company_name,campaign_topic
+    
+    Extra columns become runtime variables available as {{company_name}}, {{campaign_topic}} in the agent prompt.
     """
-    lines = ["firstName,lastName,phoneNumber"]
+    lines = ["firstName,lastName,phoneNumber,company_name,campaign_topic"]
+    # Sanitize company name and topic for CSV
+    safe_company = company_name.replace('"', '').replace(',', '')
+    safe_topic = campaign_topic.replace('"', '').replace(',', '')
+    
     for c in contacts:
         # Split name into first/last
         parts = c.name.strip().split(' ', 1)
         first_name = parts[0].replace('"', '').replace(',', '')
         last_name = parts[1].replace('"', '').replace(',', '') if len(parts) > 1 else ''
         phone = c.phone.strip()
-        lines.append(f'{first_name},{last_name},{phone}')
+        lines.append(f'{first_name},{last_name},{phone},{safe_company},{safe_topic}')
     return "\n".join(lines)
 
 async def get_first_phone_number_id(headers: dict) -> Optional[str]:
@@ -744,6 +751,7 @@ async def get_voice_phone_numbers():
 async def create_voice_campaign(req: CreateVoiceCampaignRequest):
     """
     Create audience + campaign on Smallest.ai using the exact SDK flow:
+    0. Patch agent defaultVariables with company_name + campaign_topic (KEY FIX)
     1. Build CSV (firstName,lastName,phoneNumber format)
     2. Upload as multipart to create audience
     3. Get phone number ID (auto or from request)
@@ -754,8 +762,9 @@ async def create_voice_campaign(req: CreateVoiceCampaignRequest):
         import httpx
 
         headers = {"Authorization": f"Bearer {SMALLEST_AI_KEY}"}
+        campaign_topic = req.campaign_topic or req.campaign_name
 
-        # Step 0: Get phone number ID if not provided
+        # Step 0a: Get phone number ID if not provided
         phone_number_id = req.phone_number_id
         if not phone_number_id:
             phone_number_id = await get_first_phone_number_id(headers)
@@ -765,10 +774,52 @@ async def create_voice_campaign(req: CreateVoiceCampaignRequest):
                     detail="No phone number configured in your Smallest.ai account. Please add a phone number at atoms.smallest.ai/dashboard."
                 )
 
-        # Step 1: Build CSV in Smallest.ai SDK format (firstName,lastName,phoneNumber)
-        csv_content = build_contacts_csv(req.contacts)
+        # Step 0b: Try to update agent defaultVariables via draft (handles versioned agents)
+        # Primary variable injection: via CSV columns (company_name, campaign_topic per row)
+        # Secondary: try direct PATCH, fallback to draft if versioning is enabled
+        agent_vars_payload = {
+            "defaultVariables": {
+                "company_name": req.company_name,
+                "campaign_topic": campaign_topic,
+                "contact_name": ""
+            }
+        }
+        async with httpx.AsyncClient(timeout=15) as var_client:
+            var_resp = await var_client.patch(
+                f"{SMALLEST_AI_BASE}/agent/{SMALLEST_AI_AGENT_ID}",
+                headers={**headers, "Content-Type": "application/json"},
+                json=agent_vars_payload
+            )
+            if var_resp.status_code not in (200, 201):
+                # Agent has versioning - try draft approach
+                draft_resp = await var_client.post(
+                    f"{SMALLEST_AI_BASE}/agent/{SMALLEST_AI_AGENT_ID}/drafts",
+                    headers={**headers, "Content-Type": "application/json"},
+                    json=agent_vars_payload
+                )
+                if draft_resp.status_code in (200, 201):
+                    draft_data = draft_resp.json().get('data', {})
+                    draft_id = draft_data.get('_id') or draft_data.get('draftId')
+                    if draft_id:
+                        # Publish the draft
+                        await var_client.post(
+                            f"{SMALLEST_AI_BASE}/agent/{SMALLEST_AI_AGENT_ID}/drafts/{draft_id}/publish",
+                            headers=headers
+                        )
+                        logger.info(f"Agent variables updated via draft: company='{req.company_name}', topic='{campaign_topic}'")
+                    else:
+                        logger.warning(f"Draft created but no draft ID returned: {draft_resp.text[:200]}")
+                else:
+                    logger.warning(f"Could not update agent variables via draft: {draft_resp.text[:200]}")
+                    # Variables will be injected via CSV columns instead
+            else:
+                logger.info(f"Agent variables updated directly: company='{req.company_name}', topic='{campaign_topic}'")
+
+        # Step 1: Build CSV with variables as extra columns (company_name, campaign_topic)
+        # Smallest.ai maps extra CSV columns → agent runtime variables {{company_name}}, {{campaign_topic}}
+        csv_content = build_contacts_csv(req.contacts, company_name=req.company_name, campaign_topic=campaign_topic)
         csv_bytes = csv_content.encode('utf-8')
-        logger.info(f"Creating audience with {len(req.contacts)} contacts. CSV preview:\n{csv_content[:200]}")
+        logger.info(f"Creating audience with {len(req.contacts)} contacts. CSV:\n{csv_content[:300]}")
 
         async with httpx.AsyncClient(timeout=60) as client:
             # Step 2: Create audience via multipart upload (SDK-compatible format)
@@ -842,6 +893,7 @@ async def create_voice_campaign(req: CreateVoiceCampaignRequest):
             "user_id": req.user_id,
             "campaign_name": req.campaign_name,
             "company_name": req.company_name,
+            "campaign_topic": campaign_topic,
             "smallest_campaign_id": smallest_campaign_id,
             "smallest_audience_id": audience_id,
             "phone_number_id": phone_number_id,

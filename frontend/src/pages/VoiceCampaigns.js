@@ -47,6 +47,7 @@ export default function VoiceCampaigns() {
   const [phoneNumbers, setPhoneNumbers] = useState([]);
   const [selectedPhoneId, setSelectedPhoneId] = useState('');
   const [loadingPhones, setLoadingPhones] = useState(true);
+  const [campaignTopic, setCampaignTopic] = useState('');
 
   // Fetch available phone numbers on mount
   useEffect(() => {
@@ -94,7 +95,7 @@ export default function VoiceCampaigns() {
   };
 
   const validContacts = contacts.filter(c => c.name.trim() && c.phone.trim());
-  const canLaunch = campaignName.trim() && companyName.trim() && validContacts.length > 0 && !loadingPhones;
+  const canLaunch = campaignName.trim() && companyName.trim() && campaignTopic.trim() && validContacts.length > 0 && !loadingPhones;
 
   const handleLaunch = async () => {
     if (!canLaunch) return;
@@ -104,6 +105,7 @@ export default function VoiceCampaigns() {
         user_id: user?.id,
         campaign_name: campaignName,
         company_name: companyName,
+        campaign_topic: campaignTopic || campaignName,
         contacts: validContacts,
         phone_number_id: selectedPhoneId || undefined,
       });
@@ -121,6 +123,7 @@ export default function VoiceCampaigns() {
     setLaunched(null);
     setCampaignName('');
     setCompanyName('');
+    setCampaignTopic('');
     setContacts([{ name: '', phone: '' }]);
   };
 
@@ -225,13 +228,44 @@ export default function VoiceCampaigns() {
             </div>
           )}
 
-          <div className="p-3 bg-muted/40 rounded-lg">
-            <p className="text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">Aria&apos;s intro:</span>{' '}
-              &ldquo;Hi [Name], this is Aria calling from{' '}
-              <span className="text-primary font-medium">{companyName || '[Company Name]'}</span>.
-              I hope I&apos;m not catching you at a bad time — I&apos;ll keep this really quick...&rdquo;
+          {/* Campaign topic */}
+          <div>
+            <Label className="text-xs text-muted-foreground mb-1.5 block">
+              Campaign Topic / Qualifying Question *
+            </Label>
+            <Input
+              placeholder="e.g., AI tools for your product team, enterprise SaaS solutions..."
+              value={campaignTopic}
+              onChange={e => setCampaignTopic(e.target.value)}
+              className="text-sm"
+              data-testid="campaign-topic"
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Aria will say: "We're reaching out to people who might be interested in <strong>{campaignTopic || '[your topic]'}</strong>. Is that on your radar?"
             </p>
+          </div>
+
+          {/* Live script preview */}
+          <div className="p-3 bg-muted/40 rounded-lg border border-border">
+            <p className="text-xs font-semibold text-foreground mb-2">Live Script Preview</p>
+            <div className="space-y-1 text-xs text-muted-foreground leading-relaxed">
+              <p>
+                <span className="font-medium text-foreground">Greeting: </span>
+                &ldquo;Hi [Name], this is Aria calling from{' '}
+                <span className={`font-semibold ${companyName ? 'text-primary' : 'text-amber-500'}`}>
+                  {companyName || '⚠ [Company Name not set]'}
+                </span>.
+                I hope I&apos;m not catching you at a bad time — I&apos;ll keep this really quick...&rdquo;
+              </p>
+              <p>
+                <span className="font-medium text-foreground">Question: </span>
+                &ldquo;We&apos;re reaching out to people who might be interested in{' '}
+                <span className={`font-semibold ${campaignTopic ? 'text-primary' : 'text-amber-500'}`}>
+                  {campaignTopic || '⚠ [Campaign Topic not set]'}
+                </span>.
+                Is that on your radar?&rdquo;
+              </p>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -306,17 +340,15 @@ export default function VoiceCampaigns() {
         </CardContent>
       </Card>
 
-      {/* Script preview */}
-      <Card className="mb-5 border-primary/20 bg-primary/5">
-        <CardContent className="p-4">
-          <p className="text-xs font-semibold text-primary mb-2 uppercase tracking-wide">Aria&apos;s Call Script (Fixed)</p>
-          <div className="space-y-1.5 text-xs text-muted-foreground">
-            <p><span className="font-medium text-foreground">Greeting:</span> &ldquo;Hi [Name], this is Aria from {companyName || '[Company]'}. Got 30 seconds for one quick question?&rdquo;</p>
-            <p><span className="font-medium text-foreground">Question:</span> &ldquo;We&apos;re reaching out to people who might be interested in [campaign topic]. Is that on your radar?&rdquo;</p>
-            <p><span className="font-medium text-foreground">Outcome:</span> Classifies as <span className="text-green-600 dark:text-green-400 font-medium">Interested</span>, <span className="text-red-500 font-medium">Not Interested</span>, or <span className="text-yellow-600 dark:text-yellow-400 font-medium">Unclear</span></p>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Script outcome */}
+      <div className="mb-5 p-3.5 bg-muted/40 rounded-lg border border-border text-xs text-muted-foreground">
+        <span className="font-medium text-foreground">Call outcome: </span>
+        Aria classifies each call as{' '}
+        <span className="text-green-600 dark:text-green-400 font-semibold">Interested</span>,{' '}
+        <span className="text-red-500 font-semibold">Not Interested</span>, or{' '}
+        <span className="text-yellow-600 dark:text-yellow-400 font-semibold">Unclear</span>{' '}
+        — all logged in Call Analytics.
+      </div>
 
       <Button
         onClick={handleLaunch}
