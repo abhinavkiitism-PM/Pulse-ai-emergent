@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import AppSidebar from './AppSidebar';
 import ChatWithContext from './ChatWithContext';
 import OnboardingTour, { useTour } from './OnboardingTour';
+import VoiceBanner from './VoiceBanner';
 import { useAuth } from '@/contexts/AuthContext';
 import { MessageCircle as ChatIcon } from 'lucide-react';
 
@@ -28,6 +29,8 @@ function Header({ user, onSignOut, onToggleDark, isDark, onStartTour }) {
     if (path.startsWith('/pmf-audit')) return 'PMF Audit';
     if (path.startsWith('/history')) return 'History';
     if (path.startsWith('/connections')) return 'Connections';
+    if (path.startsWith('/voice-campaigns')) return 'Voice Campaigns';
+    if (path.startsWith('/call-analytics')) return 'Call Analytics';
     return 'Pulse';
   };
 
@@ -152,6 +155,7 @@ export default function AppLayout({ chatContext }) {
 
       {/* Main */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <VoiceBanner />
         <Header
           user={user}
           onSignOut={handleSignOut}

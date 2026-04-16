@@ -10,6 +10,8 @@ import {
   LayoutDashboard,
   ChevronLeft,
   ChevronRight,
+  Phone,
+  BarChart3,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -22,6 +24,11 @@ const NAV_ITEMS = [
   { path: '/explore', label: 'Explore', icon: Search },
   { path: '/what-next', label: "What's Next", icon: Lightbulb },
   { path: '/pmf-audit', label: 'PMF Audit', icon: Rocket },
+];
+
+const VOICE_ITEMS = [
+  { path: '/voice-campaigns', label: 'Voice Campaigns', icon: Phone },
+  { path: '/call-analytics', label: 'Call Analytics', icon: BarChart3 },
 ];
 
 const BOTTOM_ITEMS = [
@@ -94,6 +101,20 @@ export default function AppSidebar({ collapsed, onToggle, onNavClick }) {
           </div>
         ))}
       </nav>
+
+      {/* Voice OS section */}
+      <div className="p-2 border-t border-border space-y-0.5">
+        {!collapsed && (
+          <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold px-3 py-1.5 flex items-center gap-1.5">
+            <Phone className="h-3 w-3" /> Voice OS
+          </p>
+        )}
+        {VOICE_ITEMS.map(item => (
+          <div key={item.path} onClick={onNavClick}>
+            <NavItem item={item} collapsed={collapsed} />
+          </div>
+        ))}
+      </div>
 
       {/* Bottom nav */}
       <div className="p-2 border-t border-border space-y-0.5">

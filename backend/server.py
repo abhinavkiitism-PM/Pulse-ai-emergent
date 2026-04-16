@@ -671,6 +671,277 @@ async def create_feedback(feedback: FeedbackCreate):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+# ─── Voice OS (Smallest.ai) Endpoints ──────────────────────────────────────────
+
+SMALLEST_AI_KEY = os.environ.get('SMALLEST_AI_API_KEY', '')
+SMALLEST_AI_AGENT_ID = os.environ.get('SMALLEST_AI_AGENT_ID', '69e0cfdac860313d26c58278')
+SMALLEST_AI_BASE = "https://api.smallest.ai/atoms/v1"
+
+class VoiceContact(BaseModel):
+    name: str
+    phone: str
+
+class CreateVoiceCampaignRequest(BaseModel):
+    user_id: Optional[str] = None
+    campaign_name: str
+    company_name: str
+    contacts: List[VoiceContact]
+
+def build_contacts_csv(contacts: List[VoiceContact]) -> str:
+    """Generate CSV content from contacts list."""
+    lines = ["Name,Phone"]
+    for c in contacts:
+        # Sanitize for CSV
+        name = c.name.replace('"', '').replace(',', ' ')
+        phone = c.phone.strip()
+        lines.append(f'"{name}","{phone}"')
+    return "\n".join(lines)
+
+@api_router.post("/voice/campaigns")
+async def create_voice_campaign(req: CreateVoiceCampaignRequest):
+    """Create audience + campaign on Smallest.ai, then start it."""
+    try:
+        import httpx
+        import io
+
+        headers = {"Authorization": f"Bearer {SMALLEST_AI_KEY}"}
+
+        # Step 1: Create CSV and upload audience
+        csv_content = build_contacts_csv(req.contacts)
+        csv_bytes = csv_content.encode('utf-8')
+
+        async with httpx.AsyncClient(timeout=30) as client:
+            # Create audience via multipart upload
+            audience_resp = await client.post(
+                f"{SMALLEST_AI_BASE}/audience",
+                headers=headers,
+                data={
+                    "name": f"{req.campaign_name}_audience",
+                    "phoneNumberColumnName": "Phone",
+                    "identifierColumnName": "Name",
+                    "description": f"Audience for {req.campaign_name} - {req.company_name}",
+                },
+                files={"file": ("contacts.csv", csv_bytes, "text/csv")}
+            )
+
+            if audience_resp.status_code not in (200, 201):
+                raise HTTPException(status_code=502, detail=f"Failed to create audience: {audience_resp.text}")
+
+            audience_data = audience_resp.json()
+            audience_id = audience_data.get('data', {}).get('_id')
+            if not audience_id:
+                raise HTTPException(status_code=502, detail="No audience ID returned")
+
+            # Step 2: Create campaign
+            campaign_resp = await client.post(
+                f"{SMALLEST_AI_BASE}/campaign",
+                headers={**headers, "Content-Type": "application/json"},
+                json={
+                    "name": req.campaign_name,
+                    "agentId": SMALLEST_AI_AGENT_ID,
+                    "audienceId": audience_id,
+                    "description": f"Outreach campaign for {req.company_name}",
+                }
+            )
+
+            if campaign_resp.status_code not in (200, 201):
+                raise HTTPException(status_code=502, detail=f"Failed to create campaign: {campaign_resp.text}")
+
+            campaign_data = campaign_resp.json()
+            smallest_campaign_id = campaign_data.get('data', {}).get('_id')
+            if not smallest_campaign_id:
+                raise HTTPException(status_code=502, detail="No campaign ID returned")
+
+            # Step 3: Start campaign
+            start_resp = await client.post(
+                f"{SMALLEST_AI_BASE}/campaign/{smallest_campaign_id}/start",
+                headers=headers
+            )
+            # Don't fail if start returns non-201, just log
+            started = start_resp.status_code in (200, 201)
+
+        # Save to MongoDB
+        doc = {
+            "id": str(uuid.uuid4()),
+            "user_id": req.user_id,
+            "campaign_name": req.campaign_name,
+            "company_name": req.company_name,
+            "smallest_campaign_id": smallest_campaign_id,
+            "smallest_audience_id": audience_id,
+            "contacts_count": len(req.contacts),
+            "status": "running" if started else "created",
+            "contacts": [{"name": c.name, "phone": c.phone} for c in req.contacts],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.voice_campaigns.insert_one({**doc, "_id": doc["id"]})
+
+        return {
+            "success": True,
+            "campaign_id": doc["id"],
+            "smallest_campaign_id": smallest_campaign_id,
+            "status": doc["status"],
+            "contacts_count": len(req.contacts),
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Create voice campaign error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.get("/voice/campaigns")
+async def get_voice_campaigns(user_id: Optional[str] = Query(None)):
+    """List all voice campaigns."""
+    try:
+        query = {}
+        if user_id:
+            query["user_id"] = user_id
+        campaigns = await db.voice_campaigns.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+        return {"campaigns": campaigns}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.get("/voice/campaigns/{campaign_id}")
+async def get_voice_campaign(campaign_id: str):
+    """Get single campaign details."""
+    try:
+        campaign = await db.voice_campaigns.find_one({"id": campaign_id}, {"_id": 0})
+        if not campaign:
+            raise HTTPException(status_code=404, detail="Campaign not found")
+        return campaign
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.get("/voice/analytics")
+async def get_voice_analytics(campaign_id: Optional[str] = Query(None)):
+    """
+    Get call analytics for voice campaigns.
+    Fetches live data from Smallest.ai conversation logs.
+    """
+    try:
+        import httpx
+
+        # Get our campaigns
+        query = {}
+        if campaign_id:
+            query["id"] = campaign_id
+
+        campaigns = await db.voice_campaigns.find(query, {"_id": 0}).to_list(100)
+        if not campaigns:
+            return {"campaigns": [], "calls": [], "summary": {}}
+
+        # Collect smallest campaign IDs
+        smallest_ids = [c.get("smallest_campaign_id") for c in campaigns if c.get("smallest_campaign_id")]
+        campaign_map = {c.get("smallest_campaign_id"): c for c in campaigns}
+
+        calls = []
+        if smallest_ids:
+            headers = {"Authorization": f"Bearer {SMALLEST_AI_KEY}"}
+            campaign_ids_str = ",".join(smallest_ids)
+
+            async with httpx.AsyncClient(timeout=30) as client:
+                resp = await client.get(
+                    f"{SMALLEST_AI_BASE}/conversation",
+                    headers=headers,
+                    params={
+                        "campaignIds": campaign_ids_str,
+                        "limit": 200,
+                        "page": 1,
+                        "callTypes": "telephony_outbound"
+                    }
+                )
+
+                if resp.status_code == 200:
+                    data = resp.json().get("data", {})
+                    raw_logs = data.get("logs", [])
+
+                    for log in raw_logs:
+                        # Map smallest campaign ID back to our campaign
+                        # Note: smallest.ai logs don't directly expose campaignId in the log object
+                        # We enrich with what we have
+                        disposition = log.get("dispositionMetrics", {})
+                        intent = "unclear"
+                        if disposition:
+                            interested_val = str(disposition.get("interested", "")).lower()
+                            if interested_val in ("yes", "true", "1", "interested"):
+                                intent = "interested"
+                            elif interested_val in ("no", "false", "0", "not_interested", "not interested"):
+                                intent = "not_interested"
+
+                        calls.append({
+                            "call_id": log.get("callId"),
+                            "status": log.get("status"),
+                            "duration": log.get("duration", 0),
+                            "phone": log.get("to"),
+                            "from_number": log.get("from"),
+                            "recording_url": log.get("recordingUrl"),
+                            "disconnect_reason": log.get("disconnectionReason"),
+                            "intent": intent,
+                            "disposition_metrics": disposition,
+                            "created_at": log.get("createdAt"),
+                            "agent_name": log.get("agentName"),
+                            "retry_count": log.get("retryCount", 0),
+                        })
+
+        # Compute summary
+        total = len(calls)
+        interested = sum(1 for c in calls if c["intent"] == "interested")
+        not_interested = sum(1 for c in calls if c["intent"] == "not_interested")
+        unclear = sum(1 for c in calls if c["intent"] == "unclear")
+        completed = sum(1 for c in calls if c["status"] == "completed")
+        failed = sum(1 for c in calls if c["status"] in ("failed", "no_answer", "busy"))
+        avg_duration = sum(c["duration"] for c in calls) / total if total > 0 else 0
+
+        return {
+            "campaigns": campaigns,
+            "calls": calls,
+            "summary": {
+                "total": total,
+                "completed": completed,
+                "failed": failed,
+                "interested": interested,
+                "not_interested": not_interested,
+                "unclear": unclear,
+                "avg_duration": round(avg_duration),
+                "interested_pct": round(interested / completed * 100) if completed > 0 else 0,
+                "connect_rate": round(completed / total * 100) if total > 0 else 0,
+            }
+        }
+
+    except Exception as e:
+        logger.error(f"Voice analytics error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.get("/voice/calls/{call_id}/transcript")
+async def get_call_transcript(call_id: str):
+    """Get full transcript for a specific call."""
+    try:
+        import httpx
+        headers = {"Authorization": f"Bearer {SMALLEST_AI_KEY}"}
+
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.post(
+                f"{SMALLEST_AI_BASE}/conversation/search",
+                headers={**headers, "Content-Type": "application/json"},
+                json={"callIds": [call_id]}
+            )
+            if resp.status_code == 200:
+                data = resp.json().get("data", {})
+                logs = data.get("logs", [])
+                if logs:
+                    return {"transcript": logs[0]}
+            return {"transcript": None}
+    except Exception as e:
+        logger.error(f"Get transcript error: {e}")
+        return {"transcript": None}
+
+
 # ─── Health Check ──────────────────────────────────────────────────────────────
 @api_router.get("/")
 async def root():
@@ -678,7 +949,7 @@ async def root():
 
 @api_router.get("/health")
 async def health():
-    return {"status": "healthy", "model": MODEL}
+    return {"status": "healthy", "model": AI_MODEL}
 
 # Include the router in the main app
 app.include_router(api_router)

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight, MessageSquare, Search, Lightbulb, Rocket,
   Check, Zap, Star, Clock, Users, BarChart3, TrendingUp,
-  ChevronRight, Shield, Lock, Globe, Sparkles
+  ChevronRight, Shield, Lock, Globe, Sparkles, Phone
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import PulseLogo from '@/components/PulseLogo';
@@ -556,6 +556,102 @@ export default function Index() {
                 <p className="text-white/45 text-xs leading-relaxed">{cap.desc}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Voice OS Section ──────────────────────────────────────────────── */}
+      <section className="max-w-6xl mx-auto px-6 py-24">
+        <div className="relative bg-gradient-to-br from-teal-950/60 via-[#0c1117] to-[#0c1117] rounded-3xl border border-teal-500/20 overflow-hidden p-8 md:p-12">
+          {/* Background glow */}
+          <div className="absolute top-0 left-0 w-64 h-64 bg-teal-500/10 blur-[80px] rounded-full pointer-events-none" />
+
+          <div className="relative grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+            {/* Left: copy */}
+            <div>
+              <div className="inline-flex items-center gap-2 bg-teal-500/15 border border-teal-500/25 text-teal-400 text-xs font-semibold px-3 py-1.5 rounded-full mb-5">
+                <Phone className="h-3.5 w-3.5" /> New: Voice OS
+              </div>
+              <h2 className="text-3xl md:text-4xl font-bold text-white leading-snug mb-4">
+                Aria AI calls your leads.<br />
+                <span className="text-teal-400">You get the insights.</span>
+              </h2>
+              <p className="text-white/55 text-base leading-relaxed mb-6">
+                Upload a contact list, set your campaign, and Aria — our outbound voice AI — 
+                calls each person, qualifies their interest, and logs every response. 
+                No sales team required.
+              </p>
+              <ul className="space-y-2.5 mb-8">
+                {[
+                  'Upload CSV or enter contacts manually',
+                  'Aria introduces herself, asks one qualifying question',
+                  'Classifies each call: Interested · Not Interested · Unclear',
+                  'Full call analytics with recordings & transcripts',
+                ].map((b, i) => (
+                  <li key={i} className="flex items-start gap-2.5 text-sm text-white/70">
+                    <div className="w-4 h-4 rounded-full bg-teal-500/25 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <Check className="h-2.5 w-2.5 text-teal-400" />
+                    </div>
+                    {b}
+                  </li>
+                ))}
+              </ul>
+              <button
+                onClick={() => navigate('/auth')}
+                className="group flex items-center gap-2 bg-teal-500 hover:bg-teal-400 text-white font-semibold px-6 py-3 rounded-xl transition-all duration-200 shadow-lg shadow-teal-500/25 text-sm"
+              >
+                <Phone className="h-4 w-4" />
+                Launch a Voice Campaign
+                <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+              </button>
+            </div>
+
+            {/* Right: mini UI preview */}
+            <div className="bg-[#0d1117] rounded-2xl border border-white/10 p-5 shadow-2xl">
+              <div className="flex items-center gap-2 mb-4">
+                <div className="w-3 h-3 rounded-full bg-red-500/70" />
+                <div className="w-3 h-3 rounded-full bg-yellow-500/70" />
+                <div className="w-3 h-3 rounded-full bg-green-500/70" />
+                <span className="ml-2 text-white/30 text-[10px] font-mono">Voice Campaign — Call Analytics</span>
+              </div>
+
+              {/* Stats row */}
+              <div className="grid grid-cols-3 gap-2 mb-4">
+                {[{v:'24', l:'Called', c:'text-white'},{v:'14', l:'Interested', c:'text-teal-400'},{v:'58%', l:'Connect Rate', c:'text-teal-400'}].map(s => (
+                  <div key={s.l} className="bg-white/5 rounded-lg p-2.5 text-center">
+                    <p className={`text-xl font-bold ${s.c}`}>{s.v}</p>
+                    <p className="text-[10px] text-white/40 mt-0.5">{s.l}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Call rows */}
+              <div className="space-y-2">
+                {[
+                  {name:'Sarah M.', phone:'+1 555 0142', intent:'interested', dur:'52s'},
+                  {name:'James R.', phone:'+1 555 0198', intent:'not_interested', dur:'28s'},
+                  {name:'Priya K.', phone:'+1 555 0221', intent:'interested', dur:'67s'},
+                  {name:'Tom B.', phone:'+1 555 0309', intent:'unclear', dur:'41s'},
+                ].map((row, i) => (
+                  <div key={i} className="flex items-center justify-between bg-white/5 rounded-lg px-3 py-2">
+                    <div>
+                      <p className="text-[11px] font-medium text-white/80">{row.name}</p>
+                      <p className="text-[10px] text-white/35 font-mono">{row.phone}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-white/30">{row.dur}</span>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
+                        row.intent === 'interested' ? 'bg-teal-500/20 text-teal-400' :
+                        row.intent === 'not_interested' ? 'bg-red-500/20 text-red-400' :
+                        'bg-yellow-500/20 text-yellow-400'
+                      }`}>
+                        {row.intent === 'interested' ? '✓ Interested' : row.intent === 'not_interested' ? '✗ Not Interested' : '? Unclear'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
