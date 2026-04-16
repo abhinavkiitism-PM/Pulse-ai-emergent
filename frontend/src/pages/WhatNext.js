@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import AnalysisProgressBar from '@/components/AnalysisProgressBar';
 import { CopyButton } from '@/components/CopyButton';
 import ImplementationPlan from '@/components/ImplementationPlan';
+import SendToSlack from '@/components/SendToSlack';
+import { useSessionSaver } from '@/hooks/useSessionSaver';
 import { useToast } from '@/hooks/use-toast';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -76,14 +78,14 @@ function FeatureCard({ feature, index }) {
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
               <span className={`text-xs px-2 py-0.5 rounded-full border ${
-                feature.impact === 'high' ? 'bg-green-500/10 text-green-600 border-green-500/20' : 
-                feature.impact === 'medium' ? 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20' : 
+                feature.impact === 'high' ? 'bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20' : 
+                feature.impact === 'medium' ? 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/20' : 
                 'bg-muted text-muted-foreground border-border'
               }`}>Impact: {feature.impact}</span>
               <span className={`text-xs px-2 py-0.5 rounded-full border ${
-                feature.effort === 'low' ? 'bg-green-500/10 text-green-600 border-green-500/20' : 
-                feature.effort === 'medium' ? 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20' : 
-                'bg-red-500/10 text-red-600 border-red-500/20'
+                feature.effort === 'low' ? 'bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20' : 
+                feature.effort === 'medium' ? 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-500/20' : 
+                'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'
               }`}>Effort: {feature.effort}</span>
             </div>
           </div>
@@ -119,6 +121,7 @@ export default function WhatNext() {
   const [inputs, setInputs] = useState({ productDescription: '', interviewInsights: '', reviews: '', usageData: '' });
   const [outputs, setOutputs] = useState(null);
   const [loading, setLoading] = useState(false);
+  const { saveSession } = useSessionSaver();
   const { toast } = useToast();
 
   const hasInput = Object.values(inputs).some(v => v.trim().length > 10);
@@ -128,6 +131,7 @@ export default function WhatNext() {
     try {
       const res = await axios.post(`${API}/generate`, { type: 'what-next', input: inputs });
       setOutputs(res.data);
+      await saveSession('what-next', inputs, res.data);
       toast({ title: "Prioritization ready!", description: `${res.data.features?.length || 0} features ranked.` });
     } catch (e) {
       toast({ title: 'Error', description: 'Prioritization failed.', variant: 'destructive' });
@@ -146,6 +150,14 @@ export default function WhatNext() {
     const a = document.createElement('a');
     a.href = url; a.download = `whats-next.${format}`;
     a.click(); URL.revokeObjectURL(url);
+  };
+
+  const getSlackContent = () => {
+    if (!outputs?.features) return '';
+    const featureList = outputs.features.slice(0, 5).map(f =>
+      `${f.rank}. *${f.name}* (${f.priority}) — Impact: ${f.impact}, Effort: ${f.effort}`
+    ).join('\n');
+    return `*Pulse — What's Next: Feature Prioritization*\n\n${outputs.summary || ''}\n\n*Top Features:*\n${featureList}`;
   };
 
   return (
@@ -193,6 +205,7 @@ export default function WhatNext() {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Prioritized Features</h3>
             <div className="flex items-center gap-2">
+              <SendToSlack getContent={getSlackContent} />
               <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => handleExport('md')}>
                 <Download className="h-3 w-3 mr-1" /> MD
               </Button>

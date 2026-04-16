@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, RadarChart,
-  PolarGrid, PolarAngleAxis, Radar, BarChart, Bar, Legend
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  BarChart, Bar, Legend
 } from 'recharts';
-import { Toggle } from '@/components/ui/toggle';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import AnalysisProgressBar from '@/components/AnalysisProgressBar';
 import { CopyButton } from '@/components/CopyButton';
+import SendToSlack from '@/components/SendToSlack';
+import { useSessionSaver } from '@/hooks/useSessionSaver';
 import { useToast } from '@/hooks/use-toast';
-import { Search, BarChart3, TrendingUp, TrendingDown, X, Plus } from 'lucide-react';
+import { TrendingUp, TrendingDown, X, Plus } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -23,6 +23,7 @@ function ReviewAnalysis() {
   const [inputs, setInputs] = useState({ productName: '', reviews: '', timePeriod: 'last 6 months' });
   const [outputs, setOutputs] = useState(null);
   const [loading, setLoading] = useState(false);
+  const { saveSession } = useSessionSaver();
   const { toast } = useToast();
 
   const handleGenerate = async () => {
@@ -31,12 +32,20 @@ function ReviewAnalysis() {
     try {
       const res = await axios.post(`${API}/generate`, { type: 'explore', input: inputs });
       setOutputs(res.data);
+      await saveSession('explore', inputs, res.data);
       toast({ title: 'Analysis complete!' });
     } catch (e) {
       toast({ title: 'Error', description: e.response?.data?.detail || 'Analysis failed.', variant: 'destructive' });
     } finally {
       setLoading(false);
     }
+  };
+
+  const getSlackContent = () => {
+    if (!outputs) return '';
+    const pos = outputs.positiveThemes?.slice(0, 3).map(t => `+ ${t.theme} (${t.percentage}%)`).join('\n') || '';
+    const neg = outputs.negativeThemes?.slice(0, 3).map(t => `- ${t.theme} (${t.percentage}%)`).join('\n') || '';
+    return `*Pulse — Review Analysis: ${inputs.productName || 'Product'}*\n\n${outputs.summary}\n\n*Positive Themes:*\n${pos}\n\n*Negative Themes:*\n${neg}`;
   };
 
   return (
@@ -68,7 +77,10 @@ function ReviewAnalysis() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Review Analysis</h3>
-            <CopyButton text={JSON.stringify(outputs, null, 2)} />
+            <div className="flex items-center gap-2">
+              <SendToSlack getContent={getSlackContent} />
+              <CopyButton text={JSON.stringify(outputs, null, 2)} />
+            </div>
           </div>
 
           <div className="p-4 bg-muted/40 rounded-lg">
@@ -77,7 +89,7 @@ function ReviewAnalysis() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="section-output">
-              <p className="text-xs font-medium mb-3 flex items-center gap-1.5 text-green-600">
+              <p className="text-xs font-medium mb-3 flex items-center gap-1.5 text-green-600 dark:text-green-400">
                 <TrendingUp className="h-3.5 w-3.5" /> Positive Themes
               </p>
               <div className="space-y-2">
@@ -95,7 +107,7 @@ function ReviewAnalysis() {
               </div>
             </div>
             <div className="section-output">
-              <p className="text-xs font-medium mb-3 flex items-center gap-1.5 text-red-500">
+              <p className="text-xs font-medium mb-3 flex items-center gap-1.5 text-red-500 dark:text-red-400">
                 <TrendingDown className="h-3.5 w-3.5" /> Negative Themes
               </p>
               <div className="space-y-2">
@@ -120,10 +132,10 @@ function ReviewAnalysis() {
               <ResponsiveContainer width="100%" height={180}>
                 <LineChart data={outputs.sentimentTrend}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Line type="monotone" dataKey="score" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                  <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px' }} />
+                  <Line type="monotone" dataKey="score" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3, fill: 'hsl(var(--primary))' }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -142,6 +154,7 @@ function CompetitiveResearch() {
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const { saveSession } = useSessionSaver();
   const { toast } = useToast();
 
   const fetchSuggestions = async () => {
@@ -163,10 +176,18 @@ function CompetitiveResearch() {
         input: { yourProduct, keyFeatures, competitors: validComps },
       });
       setOutputs(res.data);
+      await saveSession('competitive', { yourProduct, keyFeatures, competitors: validComps }, res.data);
       toast({ title: 'Competitive analysis ready!' });
     } catch (e) {
       toast({ title: 'Error', description: 'Analysis failed.', variant: 'destructive' });
     } finally { setLoading(false); }
+  };
+
+  const getSlackContent = () => {
+    if (!outputs) return '';
+    const strengths = outputs.swot?.strengths?.slice(0, 2).map(s => `• ${s}`).join('\n') || '';
+    const weaknesses = outputs.swot?.weaknesses?.slice(0, 2).map(w => `• ${w}`).join('\n') || '';
+    return `*Pulse — Competitive Analysis: ${yourProduct}*\n\n${outputs.strategicSummary}\n\n*Strengths:*\n${strengths}\n\n*Weaknesses:*\n${weaknesses}`;
   };
 
   return (
@@ -242,7 +263,10 @@ function CompetitiveResearch() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Competitive Analysis</h3>
-            <CopyButton text={JSON.stringify(outputs, null, 2)} />
+            <div className="flex items-center gap-2">
+              <SendToSlack getContent={getSlackContent} />
+              <CopyButton text={JSON.stringify(outputs, null, 2)} />
+            </div>
           </div>
 
           <div className="p-4 bg-muted/40 rounded-lg">
@@ -253,13 +277,13 @@ function CompetitiveResearch() {
           {outputs.swot && (
             <div className="grid grid-cols-2 gap-3">
               {[
-                { key: 'strengths', label: 'Strengths', color: 'text-green-600', bg: 'bg-green-500/5 border-green-500/20' },
-                { key: 'weaknesses', label: 'Weaknesses', color: 'text-red-500', bg: 'bg-red-500/5 border-red-500/20' },
-                { key: 'opportunities', label: 'Opportunities', color: 'text-blue-600', bg: 'bg-blue-500/5 border-blue-500/20' },
-                { key: 'threats', label: 'Threats', color: 'text-amber-600', bg: 'bg-amber-500/5 border-amber-500/20' },
-              ].map(({ key, label, color, bg }) => (
+                { key: 'strengths', label: 'Strengths', light: 'text-green-600', dark: 'dark:text-green-400', bg: 'bg-green-500/5 dark:bg-green-500/10 border-green-500/20' },
+                { key: 'weaknesses', label: 'Weaknesses', light: 'text-red-500', dark: 'dark:text-red-400', bg: 'bg-red-500/5 dark:bg-red-500/10 border-red-500/20' },
+                { key: 'opportunities', label: 'Opportunities', light: 'text-blue-600', dark: 'dark:text-blue-400', bg: 'bg-blue-500/5 dark:bg-blue-500/10 border-blue-500/20' },
+                { key: 'threats', label: 'Threats', light: 'text-amber-600', dark: 'dark:text-amber-400', bg: 'bg-amber-500/5 dark:bg-amber-500/10 border-amber-500/20' },
+              ].map(({ key, label, light, dark, bg }) => (
                 <div key={key} className={`p-3 rounded-lg border ${bg}`}>
-                  <p className={`text-xs font-semibold mb-2 ${color}`}>{label}</p>
+                  <p className={`text-xs font-semibold mb-2 ${light} ${dark}`}>{label}</p>
                   <ul className="space-y-1">
                     {outputs.swot[key]?.map((item, i) => (
                       <li key={i} className="text-xs text-foreground">• {item}</li>
@@ -277,9 +301,9 @@ function CompetitiveResearch() {
               <ResponsiveContainer width="100%" height={180}>
                 <BarChart data={outputs.themeComparison}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="theme" tick={{ fontSize: 10 }} />
-                  <YAxis domain={[0, 10]} tick={{ fontSize: 10 }} />
-                  <Tooltip />
+                  <XAxis dataKey="theme" tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} />
+                  <YAxis domain={[0, 10]} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} />
+                  <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px' }} />
                   <Legend />
                   <Bar dataKey="yourScore" name="Yours" fill="hsl(var(--primary))" radius={[2, 2, 0, 0]} />
                   <Bar dataKey="competitorAvg" name="Competitor Avg" fill="hsl(var(--muted-foreground))" radius={[2, 2, 0, 0]} />

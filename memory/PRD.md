@@ -80,5 +80,13 @@ POST /api/connections/:id/test
 - Signed-in: sessions saved to MongoDB
 - LocalStorage for user persistence
 
-## MVP Status: COMPLETE
-All 5 core modules implemented and tested.
+## MVP Status: COMPLETE (Enhanced)
+All 5 core modules + all requested enhancements implemented and tested.
+
+## Recent Additions
+- **Onboarding Tour** — 5-step modal tour, auto-shows on first visit, reopenable via header button or user menu
+- **Dark Mode** — Full dark mode support across all components, persisted in localStorage
+- **Send to Slack** — Slack button on all output pages (conditionally shown when webhook connected), formats context-specific Slack messages
+- **Session Auto-Save** — All 7 AI-generating pages (CohortFinder, PlanInterview, WrapUp, Explore/Review, Explore/Competitive, WhatNext, PmfAudit) auto-save after generation
+- **Real Logos** — Official Slack (4-color SVG) and Jira (blue gradient SVG) logos in Connections page
+- **Backend** — Added `/api/connections/:id/send` endpoint for Slack/webhook message sending

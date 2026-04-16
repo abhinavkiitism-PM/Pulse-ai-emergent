@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Rocket, TrendingUp, TrendingDown, Info } from 'lucide-react';
+import { Rocket, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import AnalysisProgressBar from '@/components/AnalysisProgressBar';
 import { CopyButton } from '@/components/CopyButton';
+import SendToSlack from '@/components/SendToSlack';
+import { useSessionSaver } from '@/hooks/useSessionSaver';
 import { useToast } from '@/hooks/use-toast';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -17,16 +19,10 @@ function ScoreGauge({ score }) {
   const color = score >= 80 ? '#22c55e' : score >= 60 ? '#eab308' : '#ef4444';
   const label = score >= 80 ? 'Strong PMF' : score >= 60 ? 'Approaching PMF' : 'Early Stage';
   
-  // SVG arc for gauge
-  const radius = 70;
-  const circumference = Math.PI * radius;
-  const progress = (score / 100) * circumference;
-  
   return (
     <div className="flex flex-col items-center py-6">
       <div className="relative">
         <svg width="180" height="100" viewBox="0 0 180 100">
-          {/* Background arc */}
           <path
             d="M 10 90 A 80 80 0 0 1 170 90"
             fill="none"
@@ -34,7 +30,6 @@ function ScoreGauge({ score }) {
             strokeWidth="14"
             strokeLinecap="round"
           />
-          {/* Progress arc */}
           <path
             d="M 10 90 A 80 80 0 0 1 170 90"
             fill="none"
@@ -57,18 +52,17 @@ function ScoreGauge({ score }) {
 
 function DimensionBar({ dimension, data }) {
   const score = data.score;
-  const color = score >= 80 ? 'bg-green-500' : score >= 60 ? 'bg-yellow-400' : 'bg-red-500';
+  const colorClass = score >= 80 ? 'bg-green-500' : score >= 60 ? 'bg-yellow-400' : 'bg-red-500';
+  const textColor = score >= 80 ? 'text-green-600 dark:text-green-400' : score >= 60 ? 'text-yellow-600 dark:text-yellow-400' : 'text-red-500 dark:text-red-400';
   
   return (
     <div className="mb-4">
       <div className="flex items-center justify-between mb-1.5">
         <span className="text-sm font-medium text-foreground">{data.label}</span>
-        <span className={`text-sm font-bold ${
-          score >= 80 ? 'text-green-600' : score >= 60 ? 'text-yellow-600' : 'text-red-500'
-        }`}>{score}</span>
+        <span className={`text-sm font-bold ${textColor}`}>{score}</span>
       </div>
       <div className="w-full bg-muted rounded-full h-2.5 mb-1">
-        <div className={`h-2.5 rounded-full ${color} transition-all duration-1000`} style={{ width: `${score}%` }} />
+        <div className={`h-2.5 rounded-full ${colorClass} transition-all duration-1000`} style={{ width: `${score}%` }} />
       </div>
       <p className="text-xs text-muted-foreground">{data.insight}</p>
     </div>
@@ -87,6 +81,7 @@ export default function PmfAudit() {
   });
   const [outputs, setOutputs] = useState(null);
   const [loading, setLoading] = useState(false);
+  const { saveSession } = useSessionSaver();
   const { toast } = useToast();
 
   const hasInput = inputs.productName.trim().length > 2 && inputs.productDescription.trim().length > 10;
@@ -96,10 +91,17 @@ export default function PmfAudit() {
     try {
       const res = await axios.post(`${API}/generate`, { type: 'pmf-audit', input: inputs });
       setOutputs(res.data);
+      await saveSession('pmf-audit', inputs, res.data);
       toast({ title: 'PMF Audit complete!', description: `Score: ${res.data.score}/100` });
     } catch (e) {
       toast({ title: 'Error', description: 'PMF audit failed.', variant: 'destructive' });
     } finally { setLoading(false); }
+  };
+
+  const getSlackContent = () => {
+    if (!outputs) return '';
+    const dims = outputs.dimensions ? Object.entries(outputs.dimensions).map(([, d]) => `• ${d.label}: ${d.score}/100`).join('\n') : '';
+    return `*Pulse — PMF Audit: ${inputs.productName}*\n\n*Overall Score: ${outputs.score}/100 — ${outputs.status}*\n\n${outputs.verdict}\n\n*Dimensions:*\n${dims}\n\n*Top Recommendation:* ${outputs.recommendations?.[0] || ''}`;
   };
 
   const FIELDS = [
@@ -146,7 +148,10 @@ export default function PmfAudit() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">PMF Audit Results</h3>
-            <CopyButton text={JSON.stringify(outputs, null, 2)} />
+            <div className="flex items-center gap-2">
+              <SendToSlack getContent={getSlackContent} />
+              <CopyButton text={JSON.stringify(outputs, null, 2)} />
+            </div>
           </div>
 
           <Card>

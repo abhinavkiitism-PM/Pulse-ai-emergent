@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Moon, Sun, User, LogOut, MessageCircle, Bell, Zap } from 'lucide-react';
+import { Moon, Sun, User, LogOut, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,10 +12,11 @@ import {
 import { cn } from '@/lib/utils';
 import AppSidebar from './AppSidebar';
 import ChatWithContext from './ChatWithContext';
+import OnboardingTour, { useTour } from './OnboardingTour';
 import { useAuth } from '@/contexts/AuthContext';
 import { MessageCircle as ChatIcon } from 'lucide-react';
 
-function Header({ user, onSignOut, onToggleDark, isDark }) {
+function Header({ user, onSignOut, onToggleDark, isDark, onStartTour }) {
   const location = useLocation();
   
   const getTitle = () => {
@@ -33,13 +34,24 @@ function Header({ user, onSignOut, onToggleDark, isDark }) {
   return (
     <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 flex-shrink-0">
       <h1 className="text-sm font-semibold text-foreground">{getTitle()}</h1>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onStartTour}
+          className="h-8 w-8 text-muted-foreground"
+          title="Take a tour"
+          data-testid="tour-btn"
+        >
+          <HelpCircle className="h-4 w-4" />
+        </Button>
         <Button
           variant="ghost"
           size="icon"
           onClick={onToggleDark}
           className="h-8 w-8 text-muted-foreground"
           data-testid="theme-toggle"
+          title="Toggle dark mode"
         >
           {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
@@ -57,6 +69,11 @@ function Header({ user, onSignOut, onToggleDark, isDark }) {
           <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuItem disabled className="text-xs">
               {user?.isGuest ? 'Guest Mode' : user?.email}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onStartTour} className="text-sm">
+              <HelpCircle className="h-4 w-4 mr-2" />
+              Take a Tour
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onSignOut} className="text-destructive text-sm">
@@ -77,6 +94,7 @@ export default function AppLayout({ chatContext }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const { showTour, startTour, completeTour } = useTour();
 
   useEffect(() => {
     const saved = localStorage.getItem('pulse_theme');
@@ -139,6 +157,7 @@ export default function AppLayout({ chatContext }) {
           onSignOut={handleSignOut}
           onToggleDark={toggleDark}
           isDark={isDark}
+          onStartTour={startTour}
         />
         <main className="flex-1 overflow-y-auto">
           <Outlet />
@@ -161,6 +180,9 @@ export default function AppLayout({ chatContext }) {
         isOpen={chatOpen}
         onClose={() => setChatOpen(false)}
       />
+
+      {/* Onboarding Tour */}
+      {showTour && <OnboardingTour onComplete={completeTour} />}
     </div>
   );
 }

@@ -7,7 +7,9 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import AnalysisProgressBar from '@/components/AnalysisProgressBar';
 import { CopyButton } from '@/components/CopyButton';
+import SendToSlack from '@/components/SendToSlack';
 import { useInterviewCopilot } from '@/contexts/InterviewCopilotContext';
+import { useSessionSaver } from '@/hooks/useSessionSaver';
 import { useToast } from '@/hooks/use-toast';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -16,6 +18,7 @@ const API = `${BACKEND_URL}/api`;
 export default function WrapUp() {
   const { state, updateInputs, setOutputs } = useInterviewCopilot();
   const [loading, setLoading] = useState(false);
+  const { saveSession } = useSessionSaver();
   const { toast } = useToast();
 
   const inputs = state.wrapupInputs;
@@ -30,12 +33,20 @@ export default function WrapUp() {
         input: inputs,
       });
       setOutputs('wrapup', res.data);
+      await saveSession('wrapup', inputs, res.data);
       toast({ title: 'Synthesis complete!', description: `${res.data.themes?.length || 0} themes identified.` });
     } catch (e) {
       toast({ title: 'Error', description: e.response?.data?.detail || 'Synthesis failed.', variant: 'destructive' });
     } finally {
       setLoading(false);
     }
+  };
+
+  const getSlackContent = () => {
+    if (!outputs) return '';
+    const themes = outputs.themes?.map((t, i) => `${i + 1}. *${t.theme}*: ${t.evidence}`).join('\n') || '';
+    const actions = outputs.actionItems?.map(a => `• ${a}`).join('\n') || '';
+    return `*Pulse — Research Synthesis*\n\n*Key Themes:*\n${themes}\n\n*Action Items:*\n${actions}\n\n*Recommendation:* ${outputs.recommendations || ''}`;
   };
 
   return (
@@ -93,10 +104,12 @@ export default function WrapUp() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Research Synthesis</h3>
-            <CopyButton text={JSON.stringify(outputs, null, 2)} />
+            <div className="flex items-center gap-2">
+              <SendToSlack getContent={getSlackContent} />
+              <CopyButton text={JSON.stringify(outputs, null, 2)} />
+            </div>
           </div>
 
-          {/* Themes */}
           {outputs.themes?.length > 0 && (
             <div>
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">Themes</p>
@@ -122,7 +135,6 @@ export default function WrapUp() {
             </div>
           )}
 
-          {/* Action items */}
           {outputs.actionItems?.length > 0 && (
             <div className="section-output">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
@@ -138,7 +150,6 @@ export default function WrapUp() {
             </div>
           )}
 
-          {/* Recommendations */}
           {outputs.recommendations && (
             <div className="section-output">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">

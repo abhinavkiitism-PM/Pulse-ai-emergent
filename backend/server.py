@@ -624,6 +624,41 @@ async def test_connection(connection_id: str):
         logger.error(f"Test connection error: {e}")
         return {"success": False, "message": str(e)}
 
+class SendMessageRequest(BaseModel):
+    message: str
+
+@api_router.post("/connections/{connection_id}/send")
+async def send_to_connection(connection_id: str, req: SendMessageRequest):
+    try:
+        import httpx
+        connection = await db.connections.find_one({"id": connection_id}, {"_id": 0})
+        if not connection:
+            raise HTTPException(status_code=404, detail="Connection not found")
+        
+        webhook_url = connection.get('webhook_url', '')
+        service = connection.get('service', '')
+        
+        if service == 'slack':
+            payload = {
+                "text": req.message,
+                "username": "Pulse AI",
+                "icon_emoji": ":zap:"
+            }
+        else:
+            payload = {"text": req.message}
+        
+        async with httpx.AsyncClient() as client:
+            response = await client.post(webhook_url, json=payload, timeout=10)
+            if response.status_code < 400:
+                return {"success": True, "message": "Message sent successfully"}
+            else:
+                return {"success": False, "message": f"Webhook returned {response.status_code}"}
+    except httpx.TimeoutException:
+        return {"success": False, "message": "Webhook timed out"}
+    except Exception as e:
+        logger.error(f"Send to connection error: {e}")
+        return {"success": False, "message": str(e)}
+
 # ─── Feedback Endpoint ─────────────────────────────────────────────────────────
 @api_router.post("/feedback")
 async def create_feedback(feedback: FeedbackCreate):

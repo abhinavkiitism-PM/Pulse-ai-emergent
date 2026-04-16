@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import AnalysisProgressBar from '@/components/AnalysisProgressBar';
 import { CopyButton } from '@/components/CopyButton';
+import SendToSlack from '@/components/SendToSlack';
 import { useInterviewCopilot } from '@/contexts/InterviewCopilotContext';
+import { useSessionSaver } from '@/hooks/useSessionSaver';
 import { useToast } from '@/hooks/use-toast';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -17,6 +18,7 @@ const API = `${BACKEND_URL}/api`;
 export default function CohortFinder() {
   const { state, updateInputs, setOutputs, setActiveTab } = useInterviewCopilot();
   const [loading, setLoading] = useState(false);
+  const { saveSession } = useSessionSaver();
   const { toast } = useToast();
 
   const inputs = state.cohortInputs;
@@ -31,6 +33,8 @@ export default function CohortFinder() {
         input: inputs,
       });
       setOutputs('cohort', res.data);
+      // Auto-save session
+      await saveSession('cohort', inputs, res.data);
       toast({ title: 'Cohorts identified!', description: `Found ${res.data.cohorts?.length || 0} cohorts.` });
     } catch (e) {
       toast({ title: 'Error', description: e.response?.data?.detail || 'Failed to generate cohorts.', variant: 'destructive' });
@@ -51,6 +55,11 @@ export default function CohortFinder() {
     });
     setActiveTab('plan');
     toast({ title: 'Cohort selected', description: `"${cohort.name}" ready for planning.` });
+  };
+
+  const getSlackContent = () => {
+    if (!outputs?.cohorts) return '';
+    return `*Pulse — Interview Cohorts for ${inputs.productDescription?.slice(0, 40)}...*\n\n${outputs.cohorts.map((c, i) => `${i + 1}. *${c.name}*\n${c.description}\n_Recruit via: ${c.recruitmentSignals?.join(', ')}_`).join('\n\n')}`;
   };
 
   return (
@@ -111,7 +120,10 @@ export default function CohortFinder() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Identified Cohorts</h3>
-            <CopyButton text={JSON.stringify(outputs.cohorts, null, 2)} />
+            <div className="flex items-center gap-2">
+              <SendToSlack getContent={getSlackContent} />
+              <CopyButton text={JSON.stringify(outputs.cohorts, null, 2)} />
+            </div>
           </div>
           {outputs.cohorts?.map((cohort, i) => (
             <Card key={i} className="hover:border-primary/40 transition-colors">

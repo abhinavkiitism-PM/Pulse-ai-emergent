@@ -8,7 +8,9 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import AnalysisProgressBar from '@/components/AnalysisProgressBar';
 import { CopyButton } from '@/components/CopyButton';
+import SendToSlack from '@/components/SendToSlack';
 import { useInterviewCopilot } from '@/contexts/InterviewCopilotContext';
+import { useSessionSaver } from '@/hooks/useSessionSaver';
 import { useToast } from '@/hooks/use-toast';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -17,6 +19,7 @@ const API = `${BACKEND_URL}/api`;
 export default function PlanInterview() {
   const { state, updateInputs, setOutputs, setActiveTab } = useInterviewCopilot();
   const [loading, setLoading] = useState(false);
+  const { saveSession } = useSessionSaver();
   const { toast } = useToast();
 
   const inputs = state.planInputs;
@@ -31,9 +34,9 @@ export default function PlanInterview() {
         input: inputs,
       });
       setOutputs('plan', res.data);
-      // Also populate simulate with questions
       const questions = res.data.script?.questions?.map(q => q.question) || [];
       updateInputs('simulate', { questions, cohortName: inputs.cohortName });
+      await saveSession('plan', inputs, res.data);
       toast({ title: 'Interview script ready!', description: `${questions.length} questions generated.` });
     } catch (e) {
       toast({ title: 'Error', description: e.response?.data?.detail || 'Failed to generate script.', variant: 'destructive' });
@@ -42,8 +45,10 @@ export default function PlanInterview() {
     }
   };
 
-  const handleUseScript = () => {
-    setActiveTab('simulate');
+  const getSlackContent = () => {
+    if (!outputs?.script) return '';
+    const qs = outputs.script.questions?.map((q, i) => `${i + 1}. ${q.question}`).join('\n') || '';
+    return `*Pulse — Interview Script for ${inputs.cohortName}*\n\n*Intro:* ${outputs.script.intro || ''}\n\n*Questions:*\n${qs}\n\n*Closing:* ${outputs.script.closing || ''}`;
   };
 
   return (
@@ -115,8 +120,9 @@ export default function PlanInterview() {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Interview Script</h3>
             <div className="flex items-center gap-2">
+              <SendToSlack getContent={getSlackContent} />
               <CopyButton text={JSON.stringify(outputs.script, null, 2)} />
-              <Button size="sm" variant="outline" onClick={handleUseScript} className="text-xs h-7">
+              <Button size="sm" variant="outline" onClick={() => setActiveTab('simulate')} className="text-xs h-7">
                 Simulate <ChevronRight className="h-3 w-3 ml-1" />
               </Button>
             </div>
