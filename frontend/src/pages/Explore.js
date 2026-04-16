@@ -14,7 +14,7 @@ import { CopyButton } from '@/components/CopyButton';
 import SendToSlack from '@/components/SendToSlack';
 import { useSessionSaver } from '@/hooks/useSessionSaver';
 import { useToast } from '@/hooks/use-toast';
-import { TrendingUp, TrendingDown, X, Plus } from 'lucide-react';
+import { TrendingUp, TrendingDown, X, Plus, Search } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
