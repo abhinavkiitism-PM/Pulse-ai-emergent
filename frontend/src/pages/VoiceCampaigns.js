@@ -47,27 +47,35 @@ export default function VoiceCampaigns() {
   const [phoneNumbers, setPhoneNumbers] = useState([]);
   const [selectedPhoneId, setSelectedPhoneId] = useState('');
   const [loadingPhones, setLoadingPhones] = useState(true);
+  const [phoneError, setPhoneError] = useState(false);
   const [campaignTopic, setCampaignTopic] = useState('');
+
+  const fetchPhones = async () => {
+    setLoadingPhones(true);
+    setPhoneError(false);
+    try {
+      const res = await axios.get(`${API}/voice/phone-numbers`, { timeout: 15000 });
+      const phones = res.data?.data || [];
+      setPhoneNumbers(phones);
+      if (phones.length > 0) {
+        // Prefer active phone numbers, fallback to any
+        const active = phones.find(p => p.isActive) || phones[0];
+        setSelectedPhoneId(active._id);
+      } else {
+        setPhoneError(true);
+      }
+    } catch (e) {
+      console.error('Failed to fetch phone numbers:', e);
+      setPhoneError(true);
+    } finally {
+      setLoadingPhones(false);
+    }
+  };
 
   // Fetch available phone numbers on mount
   useEffect(() => {
-    const fetchPhones = async () => {
-      try {
-        const res = await axios.get(`${API}/voice/phone-numbers`);
-        const phones = res.data?.data || [];
-        setPhoneNumbers(phones);
-        if (phones.length > 0) {
-          const active = phones.find(p => p.isActive) || phones[0];
-          setSelectedPhoneId(active._id);
-        }
-      } catch (e) {
-        console.error('Failed to fetch phone numbers:', e);
-      } finally {
-        setLoadingPhones(false);
-      }
-    };
     fetchPhones();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const addRow = () => setContacts([...contacts, { name: '', phone: '' }]);
   const removeRow = (i) => setContacts(contacts.filter((_, idx) => idx !== i));
@@ -95,6 +103,7 @@ export default function VoiceCampaigns() {
   };
 
   const validContacts = contacts.filter(c => c.name.trim() && c.phone.trim());
+  // Allow launch even if phone number fetch failed — backend will auto-detect
   const canLaunch = campaignName.trim() && companyName.trim() && campaignTopic.trim() && validContacts.length > 0 && !loadingPhones;
 
   const handleLaunch = async () => {
@@ -163,19 +172,33 @@ export default function VoiceCampaigns() {
       </div>
 
       {/* Phone number status */}
-      {!loadingPhones && phoneNumbers.length === 0 && (
-        <div className="mb-4 p-3.5 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-start gap-2.5">
-          <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-amber-700 dark:text-amber-400">No outbound phone number configured</p>
-            <p className="text-xs text-amber-600 dark:text-amber-300 mt-0.5">
-              Go to{' '}
-              <a href="https://atoms.smallest.ai/dashboard" target="_blank" rel="noopener noreferrer" className="underline font-medium">atoms.smallest.ai/dashboard</a>{' '}
-              → Phone Numbers → Acquire a number to enable outbound calling.
-            </p>
-          </div>
+      {loadingPhones ? (
+        <div className="mb-4 p-3 bg-muted/40 border border-border rounded-lg flex items-center gap-2.5 text-xs text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin flex-shrink-0" />
+          Loading your outbound phone numbers...
         </div>
-      )}
+      ) : phoneNumbers.length === 0 ? (
+        <div className="mb-4 p-3.5 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium text-amber-700 dark:text-amber-400">Could not load phone numbers</p>
+              <p className="text-xs text-amber-600 dark:text-amber-300 mt-0.5">
+                {phoneError
+                  ? 'Connection error. Click Retry to try again.'
+                  : <>No number at <a href="https://atoms.smallest.ai/dashboard" target="_blank" rel="noopener noreferrer" className="underline font-medium">atoms.smallest.ai</a> → Phone Numbers</>
+                }
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={fetchPhones}
+            className="text-xs font-medium text-amber-700 dark:text-amber-400 border border-amber-500/40 px-2.5 py-1 rounded hover:bg-amber-500/10 transition-colors flex-shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       {/* Campaign details */}
       <Card className="mb-5">
@@ -352,15 +375,13 @@ export default function VoiceCampaigns() {
 
       <Button
         onClick={handleLaunch}
-        disabled={loading || !canLaunch || (phoneNumbers.length === 0 && !loadingPhones)}
+        disabled={loading || !canLaunch}
         className="w-full gap-2"
         size="lg"
         data-testid="launch-campaign-btn"
       >
         {loading ? (
           <><Loader2 className="h-4 w-4 animate-spin" /> Launching Campaign...</>
-        ) : phoneNumbers.length === 0 && !loadingPhones ? (
-          <><AlertCircle className="h-4 w-4" /> No phone number available</>
         ) : (
           <><Play className="h-4 w-4" /> Launch Campaign &bull; {validContacts.length} contact{validContacts.length !== 1 ? 's' : ''}</>
         )}
